@@ -1,0 +1,29 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+  datasource:
+    url: jdbc:h2:mem:deokhugam;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: update     # 개발 편의를 위해 자동 반영
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console   # http://localhost:8080/h2-console, JDBC: jdbc:h2:mem:deokhugam
+
+logging:
+  level:
+    org.springframework.web: DEBUG
+    org.hibernate.SQL: OFF
+    org.hibernate.orm.jdbc.bind: TRACE
