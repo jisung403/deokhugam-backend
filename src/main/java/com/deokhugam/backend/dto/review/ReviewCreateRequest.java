@@ -1,8 +1,10 @@
 package com.deokhugam.backend.dto.review;
 
+import java.util.UUID;
+
 public record ReviewCreateRequest(
-        Long bookId,
-        Long userId,
+        UUID bookId,
+        UUID userId,
         String content,
         int rating
 ) {

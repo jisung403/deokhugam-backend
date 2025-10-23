@@ -1,9 +1,10 @@
 package com.deokhugam.backend.dto.dashboard;
 
 import java.time.Instant;
+import java.util.UUID;
 
 public record PowerUserDto(
-        Long userId,
+        UUID userId,
         String nickname,
         String period,
         Instant createdAt,
