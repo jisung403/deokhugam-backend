@@ -1,8 +1,10 @@
 package com.deokhugam.backend.dto.comment;
 
+import java.util.UUID;
+
 public record CommentCreateRequest(
-        Long reviewId,
-        Long userId,
+        UUID reviewId,
+        UUID userId,
         String content
 ) {
 }

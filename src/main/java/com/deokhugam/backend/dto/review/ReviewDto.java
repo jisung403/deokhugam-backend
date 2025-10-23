@@ -1,13 +1,14 @@
 package com.deokhugam.backend.dto.review;
 
 import java.time.Instant;
+import java.util.UUID;
 
 public record ReviewDto(
-        Long id,
-        Long bookId,
+        UUID id,
+        UUID bookId,
         String bookTitle,
         String bookThumbnailUrl,
-        Long userId,
+        UUID userId,
         String userNickname,
         String content,
         int rating,
