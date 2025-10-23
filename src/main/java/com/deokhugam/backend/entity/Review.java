@@ -1,0 +1,53 @@
+package com.deokhugam.backend.entity;
+
+import com.deokhugam.backend.dto.review.ReviewUpdateRequest;
+import com.deokhugam.backend.entity.base.BaseSoftDeletableEntity;
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+
+import java.util.Objects;
+
+@Getter
+@Entity
+@Table(name = "review")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@SuperBuilder
+public class Review extends BaseSoftDeletableEntity {
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false, foreignKey = @ForeignKey(name = "fk_review_user"))
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private User user;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "book_id", nullable = false, foreignKey = @ForeignKey(name = "fk_review_book"))
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private Book book;
+
+    @Lob
+    @Column(nullable = false)
+    private String content;
+
+    @Column(nullable = false)
+    private Integer rating;
+
+    @Column(name = "like_count")
+    private Integer likeCount = 0;
+
+    @Column(name = "comment_count")
+    private Integer commentCount = 0;
+
+    public void update(ReviewUpdateRequest request) {
+        if (!Objects.equals(request.content(), this.content)) {
+            this.content = request.content();
+        }
+        if (!Objects.equals(request.rating(), this.rating)) {
+            this.rating = request.rating();
+        }
+    }
+}
