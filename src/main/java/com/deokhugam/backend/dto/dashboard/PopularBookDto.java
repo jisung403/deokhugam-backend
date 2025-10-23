@@ -1,10 +1,11 @@
 package com.deokhugam.backend.dto.dashboard;
 
 import java.time.Instant;
+import java.util.UUID;
 
 public record PopularBookDto(
-        Long id,
-        Long bookId,
+        UUID id,
+        UUID bookId,
         String title,
         String author,
         String thumbnailUrl,

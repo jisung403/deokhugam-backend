@@ -1,11 +1,12 @@
 package com.deokhugam.backend.dto.comment;
 
 import java.time.Instant;
+import java.util.UUID;
 
 public record CommentDto(
-        Long id,
-        Long reviewId,
-        Long userId,
+        UUID id,
+        UUID reviewId,
+        UUID userId,
         String userNickname,
         String content,
         Instant createdAt,
