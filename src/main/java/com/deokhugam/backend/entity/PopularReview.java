@@ -13,7 +13,7 @@ import java.time.LocalDate;
 
 @Getter
 @Entity
-@Table(name = "popular_review")
+@Table(name = "popular_reviews")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class PopularReview extends BaseEntity {
@@ -33,7 +33,7 @@ public class PopularReview extends BaseEntity {
     @Column(nullable = false)
     private Long rank;
 
-    @Column(nullable = false, precision = 18, scale = 6)
+    @Column(nullable = false)
     private Double score;
 
     @Column(name = "like_count", nullable = false)
