@@ -33,10 +33,10 @@ public class PowerUser extends BaseEntity {
     @Column(nullable = false)
     private Long rank;
 
-    @Column(nullable = false, precision = 18, scale = 6)
+    @Column(nullable = false)
     private Double score;
 
-    @Column(name = "review_score_sum", nullable = false, precision = 18, scale = 6)
+    @Column(name = "review_score_sum", nullable = false)
     private Double reviewScoreSum;
 
     @Column(name = "like_count", nullable = false)

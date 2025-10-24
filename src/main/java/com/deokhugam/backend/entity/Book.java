@@ -46,7 +46,7 @@ public class Book extends BaseSoftDeletableEntity {
     @Column(name = "review_count")
     private Integer reviewCount = 0;
 
-    @Column(name = "rating", precision = 10, scale = 2)
+    @Column(name = "rating")
     private Double rating = 0.0;
 
     public void update(BookUpdateRequest request) {

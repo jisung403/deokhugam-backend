@@ -33,13 +33,13 @@ public class PopularBook extends BaseEntity {
     @Column(nullable = false)
     private Long rank;
 
-    @Column(nullable = false, precision = 18, scale = 6)
+    @Column(nullable = false)
     private Double score;
 
     @Column(name = "review_count", nullable = false)
     private Long reviewCount;
 
-    @Column(name = "rating", nullable = false, precision = 10, scale = 2)
+    @Column(name = "rating", nullable = false)
     private Double rating;
 
 }
