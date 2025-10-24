@@ -19,4 +19,7 @@ public abstract class BaseSoftDeletableEntity extends BaseUpdatableEntity {
             columnDefinition = "timestamp with time zone")
     private Instant deletedAt;
 
+    public void softDelete() {
+        this.deletedAt = Instant.now();
+    }
 }
