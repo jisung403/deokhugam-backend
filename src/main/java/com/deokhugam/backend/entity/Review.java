@@ -14,7 +14,11 @@ import java.util.Objects;
 
 @Getter
 @Entity
-@Table(name = "reviews")
+@Table(name = "reviews",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_reviews_user_book",
+                columnNames = {"user_id", "book_id"}
+        )) // 유저별 도서에 리뷰 하나씩만 달 수 있으므로 unique 설정
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class Review extends BaseSoftDeletableEntity {

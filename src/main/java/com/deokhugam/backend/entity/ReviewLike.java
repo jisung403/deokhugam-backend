@@ -11,7 +11,11 @@ import org.hibernate.annotations.OnDeleteAction;
 
 @Getter
 @Entity
-@Table(name = "review_likes")
+@Table(name = "review_likes",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_review_likes_review_user",
+                columnNames = {"review_id", "user_id"}
+        )) // 유저-리뷰 간에 좋아요는 하나여야하므로 unique 설정
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class ReviewLike extends BaseEntity {
