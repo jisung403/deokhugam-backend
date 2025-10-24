@@ -1,0 +1,59 @@
+package com.deokhugam.backend.controller;
+
+import com.deokhugam.backend.dto.user.UserDto;
+import com.deokhugam.backend.dto.user.UserLoginRequest;
+import com.deokhugam.backend.dto.user.UserRegisterRequest;
+import com.deokhugam.backend.dto.user.UserUpdateRequest;
+import com.deokhugam.backend.service.UserService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("api/users")
+@RequiredArgsConstructor
+public class UserController {
+    private final UserService userService;
+
+    @PostMapping
+    public ResponseEntity<UserDto> register(@Valid @RequestBody UserRegisterRequest request) {
+        UserDto user = userService.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(user);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<Void> login(@Valid @RequestBody UserLoginRequest request) {
+        UUID userId = userService.login(request);
+
+        return ResponseEntity.status(HttpStatus.OK)
+                .header("Deokhugam-Request-User-ID", userId.toString())
+                .build();
+    }
+
+    @GetMapping("/{userId}")
+    public ResponseEntity<UserDto> findByUserId(@PathVariable UUID userId) {
+        UserDto user = userService.find(userId);
+        return ResponseEntity.status(HttpStatus.OK).body(user);
+    }
+
+    @PatchMapping("/{userId}")
+    public ResponseEntity<UserDto> update(@PathVariable UUID userId,
+                                          @Valid @RequestBody UserUpdateRequest request) {
+        UserDto user = userService.update(userId, request);
+        return ResponseEntity.status(HttpStatus.OK).body(user);
+    }
+
+    @DeleteMapping("/{userId}")
+    public void softDelete(@PathVariable UUID userId) {
+        userService.softDelete(userId);
+    }
+
+    @DeleteMapping("/{userId}/hard")
+    public void hardDelete(@PathVariable UUID userId) {
+        userService.hardDelete(userId);
+    }
+}
