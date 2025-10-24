@@ -40,12 +40,22 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserDto find(UUID userId) {
         User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+
+        if (user.getDeletedAt() != null) {
+            throw UserNotFoundException.withMessage("사용자를 찾을 수 없습니다");
+        }
+
         return userMapper.toDto(user);
     }
 
     @Transactional
     public UserDto update(UUID userId, UserUpdateRequest request) {
         User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+
+        if (user.getDeletedAt() != null) {
+            throw UserNotFoundException.withMessage("사용자를 찾을 수 없습니다");
+        }
+
         user.update(request);
         return userMapper.toDto(userRepository.save(user));
     }
