@@ -13,7 +13,7 @@ import java.time.LocalDate;
 
 @Getter
 @Entity
-@Table(name = "popular_review")
+@Table(name = "popular_reviews")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class PopularReview extends BaseEntity {

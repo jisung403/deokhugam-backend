@@ -11,7 +11,7 @@ import org.hibernate.annotations.OnDeleteAction;
 
 @Getter
 @Entity
-@Table(name = "review_like")
+@Table(name = "review_likes")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class ReviewLike extends BaseEntity {

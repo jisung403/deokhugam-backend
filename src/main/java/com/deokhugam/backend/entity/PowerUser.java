@@ -13,7 +13,7 @@ import java.time.LocalDate;
 
 @Getter
 @Entity // 엔티티
-@Table(name = "power_user")
+@Table(name = "power_users")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class PowerUser extends BaseEntity {

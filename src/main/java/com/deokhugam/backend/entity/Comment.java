@@ -14,7 +14,7 @@ import java.util.Objects;
 
 @Getter
 @Entity
-@Table(name = "comment")
+@Table(name = "comments")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class Comment extends BaseSoftDeletableEntity {

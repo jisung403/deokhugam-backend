@@ -14,7 +14,7 @@ import java.time.Instant;
 
 @Getter
 @Entity
-@Table(name = "notification")
+@Table(name = "notifications")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class Notification extends BaseUpdatableEntity {

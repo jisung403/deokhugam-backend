@@ -16,7 +16,7 @@ import java.util.Objects;
 
 @Getter
 @Entity
-@Table(name = "book")
+@Table(name = "books")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class Book extends BaseSoftDeletableEntity {
