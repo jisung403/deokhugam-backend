@@ -10,8 +10,7 @@ import com.deokhugam.backend.repository.CommentRepository;
 import com.deokhugam.backend.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import jakarta.transaction.Transactional;
-import lombok.AllArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -80,6 +79,14 @@ public class CommentService {
 
         // 엔티티 → DTO 변환 후 반환
         return commentMapper.toDto(saved); // CommentDto 생성하여 리턴
+    }
+
+    // 댓글 상세 정보 조회
+    @Transactional(readOnly = true)
+    public CommentDto getCommentById(UUID commentId) {
+        Comment comment = commentRepository.findByIdAndDeletedAtIsNull(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
+        return commentMapper.toDto(comment);
     }
 
 }

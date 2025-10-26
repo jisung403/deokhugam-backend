@@ -19,14 +19,10 @@ public class CommentController {
 
     public final CommentService commentService;
 
-    /**
-     * 댓글 등록
-     *   - Request body: { reviewId, userId, content }
-     *   - Response body: { id, reviewId, userId, userNickname, content, createdAt, updatedAt }
-     *   - Status: 201 Created
-     */
-    @PostMapping // POST /api/comments
+    // 댓글 등록
+    @PostMapping
     public ResponseEntity<CommentDto> create(
+
             // 요구사항명세: 로그인에 성공한 사용자의 모든 요청 헤더(Deokhugam-Request-User-ID)에 사용자의 ID가 포함됩니다.
             @RequestHeader("Deokhugam-Request-User-ID") UUID requesterId,
             @Valid @RequestBody CommentCreateRequest request
@@ -34,5 +30,12 @@ public class CommentController {
 
         CommentDto saved = commentService.create(requesterId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    // 댓글 상세 정보 조회
+    @GetMapping("/{commentId}")
+    public ResponseEntity<CommentDto> getCommentById(@PathVariable UUID commentId) {
+        CommentDto comment = commentService.getCommentById(commentId);
+        return ResponseEntity.ok(comment);
     }
 }
