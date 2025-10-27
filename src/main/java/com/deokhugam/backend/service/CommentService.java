@@ -2,6 +2,7 @@ package com.deokhugam.backend.service;
 
 import com.deokhugam.backend.dto.comment.CommentCreateRequest;
 import com.deokhugam.backend.dto.comment.CommentDto;
+import com.deokhugam.backend.dto.comment.CommentUpdateRequest;
 import com.deokhugam.backend.entity.Comment;
 import com.deokhugam.backend.entity.Review;
 import com.deokhugam.backend.entity.User;
@@ -88,5 +89,43 @@ public class CommentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
         return commentMapper.toDto(comment);
     }
+
+    /**
+     * 댓글 수정
+     * - 본인 작성 댓글만 수정 가능
+     * - 논리삭제된 댓글은 수정 불가
+     */
+    @Transactional
+    public CommentDto updateComment(UUID commentId, UUID requesterId, CommentUpdateRequest request) {
+
+        // 1) 활성 댓글만 조회
+        Comment comment = commentRepository.findByIdAndDeletedAtIsNull(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
+
+        // 2) 권한 체크 (작성자 본인만)
+        if (!comment.getUser().getId().equals(requesterId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "댓글 수정 권한이 없습니다.");
+        }
+
+        // 3) 내용 정규화 + 유효성 검사 (엔티티는 그대로, 서비스에서 처리)
+        String normalized = request.content() == null ? "" : request.content().trim();
+        if (normalized.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "댓글 내용은 비어 있을 수 없습니다.");
+        }
+
+        // 4) 변경 없으면 no-op (updatedAt도 그대로 유지)
+        if (normalized.equals(comment.getContent())) {
+            return commentMapper.toDto(comment);
+        }
+
+        // 5) 엔티티의 기존 도메인 메서드 사용 (엔티티 수정 불필요)
+        comment.update(new CommentUpdateRequest(normalized));
+
+        // 더티체킹으로 content 변경됨 → Auditing이 updatedAt 자동 갱신
+        return commentMapper.toDto(comment);
+    }
+
+
+
 
 }
