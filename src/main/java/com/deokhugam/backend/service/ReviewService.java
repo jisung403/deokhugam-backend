@@ -5,45 +5,269 @@ import com.deokhugam.backend.dto.review.ReviewCreateRequest;
 import com.deokhugam.backend.dto.review.ReviewDto;
 import com.deokhugam.backend.dto.review.ReviewLikeDto;
 import com.deokhugam.backend.dto.review.ReviewUpdateRequest;
+import com.deokhugam.backend.entity.Book;
+import com.deokhugam.backend.entity.Review;
+import com.deokhugam.backend.entity.ReviewLike;
+import com.deokhugam.backend.entity.User;
+import com.deokhugam.backend.mapper.ReviewMapper;
+import com.deokhugam.backend.repository.BookRepository;
+import com.deokhugam.backend.repository.ReviewLikeRepository;
+import com.deokhugam.backend.repository.ReviewRepository;
+import com.deokhugam.backend.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
 public class ReviewService {
+    private final ReviewLikeRepository reviewLikeRepository;
+    private final BookRepository bookRepository;
+    private final ReviewRepository reviewRepository;
+    private final UserRepository userRepository;
+
+    private final ReviewMapper reviewMapper;
+
+
     // 리뷰 목록 조회 (Cursor 기반)
-    CursorPageResponseReviewDto findReviews(Long cursor, int size, Long productId) {
-        return null;
+    @Transactional(readOnly = true)
+    public CursorPageResponseReviewDto findReviews(String cursor, int size, UUID bookId, UUID userId) {
+        Instant cursorAfter = cursor != null ? Instant.parse(cursor) : null;
+
+        // 커서 기반 조회 (createdAt 기준)
+        List<Review> reviews;
+        if (bookId != null) {
+            reviews = cursorAfter != null
+                    ? reviewRepository.findByBookIdAndCreatedAtBeforeOrderByCreatedAtDesc(bookId, cursorAfter, PageRequest.of(0, size + 1))
+                    : reviewRepository.findByBookIdOrderByCreatedAtDesc(bookId, PageRequest.of(0, size + 1));
+        } else {
+            reviews = cursorAfter != null
+                    ? reviewRepository.findByCreatedAtBeforeOrderByCreatedAtDesc(cursorAfter, PageRequest.of(0, size + 1))
+                    : reviewRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, size + 1));
+        }
+
+        // hasNext 판단을 위해 size + 1개 조회
+        boolean hasNext = reviews.size() > size;
+        if (hasNext) {
+            reviews = reviews.subList(0, size);
+        }
+
+        // 좋아요 정보 조회
+//        UUID currentUserId = getCurrentUserId();
+        List<ReviewDto> reviewDtos;
+
+        if (userId != null) {
+            List<UUID> reviewIds = reviews.stream()
+                    .map(Review::getId)
+                    .toList();
+            Set<UUID> likedReviewIds = reviewLikeRepository
+                    .findLikedReviewIdsByUserIdAndReviewIds(userId, reviewIds);
+
+            reviewDtos = reviews.stream()
+                    .map(review -> reviewMapper.toReviewDto(
+                            review,
+                            likedReviewIds.contains(review.getId())
+                    ))
+                    .toList();
+        } else {
+            reviewDtos = reviews.stream()
+                    .map(review -> reviewMapper.toReviewDto(review, false))
+                    .toList();
+        }
+
+        // 다음 커서 생성
+        String nextCursor = null;
+        Instant nextAfter = null;
+        if (hasNext && !reviews.isEmpty()) {
+            Review lastReview = reviews.get(reviews.size() - 1);
+            nextAfter = lastReview.getCreatedAt();
+            nextCursor = nextAfter.toString();
+        }
+
+        // 전체 개수 조회
+        long totalElements = bookId != null
+                ? reviewRepository.countByBookId(bookId)
+                : reviewRepository.count();
+
+        return new CursorPageResponseReviewDto(
+                reviewDtos,
+                nextCursor,
+                nextAfter,
+                reviewDtos.size(),
+                totalElements,
+                hasNext
+        );
     }
 
+
     // 리뷰 생성
-    ReviewDto create(ReviewCreateRequest req) {
-        return null;
+    @Transactional
+    public ReviewDto create(ReviewCreateRequest req) {
+        // 중복 리뷰 체크 (soft delete 제외)
+        if (reviewRepository.existsByUserIdAndBookId(req.userId(), req.bookId())) {
+            throw new IllegalStateException("이미 해당 도서에 대한 리뷰를 작성하셨습니다.");
+        }
+
+        Book book = bookRepository.findById(req.bookId())
+                .orElseThrow(() -> new NoSuchElementException("도서를 찾을 수 없습니다."));
+        User user = userRepository.findById(req.userId())
+                .orElseThrow(()->new NoSuchElementException("사용자를 찾을 수 없습니다."));
+
+        Review review = reviewMapper.toReview(req, book, user);
+        reviewRepository.save(review);
+
+        return reviewMapper.toReviewDto(review, false);
     }
 
     // 인기 리뷰 목록 조회 (좋아요 순)
-    CursorPageResponseReviewDto findPopularReviews(Long cursor, int size) {
-        return null;
+    @Transactional(readOnly = true)
+    public CursorPageResponseReviewDto findPopularReviews(String cursor, int size, UUID userId) {
+        // 커서 파싱: "likeCount_createdAt" 형식
+        Integer cursorLikeCount = null;
+        Instant cursorCreatedAt = null;
+
+        if (cursor != null) {
+            String[] parts = cursor.split("_");
+            cursorLikeCount = Integer.parseInt(parts[0]);
+            cursorCreatedAt = Instant.parse(parts[1]);
+        }
+
+        // 커서 기반 조회 (likeCount 내림차순, createdAt 내림차순)
+        List<Review> reviews;
+        if (cursorLikeCount != null && cursorCreatedAt != null) {
+            reviews = reviewRepository.findPopularReviewsWithCursor(
+                    cursorLikeCount,
+                    cursorCreatedAt,
+                    PageRequest.of(0, size + 1)
+            );
+        } else {
+            reviews = reviewRepository.findAllByOrderByLikeCountDescCreatedAtDesc(
+                    PageRequest.of(0, size + 1)
+            );
+        }
+
+        // hasNext 판단
+        boolean hasNext = reviews.size() > size;
+        if (hasNext) {
+            reviews = reviews.subList(0, size);
+        }
+
+        // 좋아요 정보 조회
+        List<ReviewDto> reviewDtos;
+
+        if (userId != null) {
+            List<UUID> reviewIds = reviews.stream()
+                    .map(Review::getId)
+                    .toList();
+            Set<UUID> likedReviewIds = reviewLikeRepository
+                    .findLikedReviewIdsByUserIdAndReviewIds(userId, reviewIds);
+
+            reviewDtos = reviews.stream()
+                    .map(review -> reviewMapper.toReviewDto(
+                            review,
+                            likedReviewIds.contains(review.getId())
+                    ))
+                    .toList();
+        } else {
+            reviewDtos = reviews.stream()
+                    .map(review -> reviewMapper.toReviewDto(review, false))
+                    .toList();
+        }
+
+        // 다음 커서 생성
+        String nextCursor = null;
+        Instant nextAfter = null;
+        if (hasNext && !reviews.isEmpty()) {
+            Review lastReview = reviews.get(reviews.size() - 1);
+            nextAfter = lastReview.getCreatedAt();
+            // "likeCount_createdAt" 형식으로 커서 생성
+            nextCursor = lastReview.getLikeCount() + "_" + nextAfter.toString();
+        }
+
+        long totalElements = reviewRepository.count();
+
+        return new CursorPageResponseReviewDto(
+                reviewDtos,
+                nextCursor,
+                nextAfter,
+                reviewDtos.size(),
+                totalElements,
+                hasNext
+        );
     }
 
     // 리뷰 상세 조회
-    ReviewDto findById(Long reviewId) {
-        return null;
+    @Transactional(readOnly = true)
+    public ReviewDto findById(UUID reviewId, UUID userId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
+
+        boolean likedByMe = reviewLikeRepository.existsByReviewIdAndUserId(reviewId, userId);
+
+        return reviewMapper.toReviewDto(review, likedByMe);
     }
 
     // 리뷰 수정
-    ReviewDto update(Long reviewId, ReviewUpdateRequest req) {
-        return null;
+    @Transactional
+    public ReviewDto update(UUID reviewId, ReviewUpdateRequest req) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
+        review.update(req);
+
+        boolean likedByMe = reviewLikeRepository.existsByReviewIdAndUserId(reviewId, review.getUser().getId());
+        return reviewMapper.toReviewDto(review, likedByMe);
     }
 
     // 리뷰 논리 삭제
-    void softDelete(Long reviewId) {
-
+    @Transactional
+    public void softDelete(UUID reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
+        review.softDelete();
     }
 
     // 리뷰 물리 삭제
-    void hardDelete(Long reviewId) {
-
+    @Transactional
+    public void hardDelete(UUID reviewId) {
+        Review review =  reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
+        reviewRepository.delete(review);
     }
 
     // 리뷰 좋아요
-    ReviewLikeDto likeReview(Long reviewId) {
-        return null;
+    @Transactional
+    public ReviewLikeDto likeReview(UUID reviewId, UUID userId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new NoSuchElementException("리뷰를 찾을 수 없습니다: " + reviewId));
+
+//        UUID userId = review.getUser().getId();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NoSuchElementException("사용자를 찾을 수 없습니다."));
+
+        Optional<ReviewLike> existingLike = reviewLikeRepository
+                .findByReviewIdAndUserId(reviewId, userId);
+
+        boolean liked;
+        if (existingLike.isPresent()) {
+            // 좋아요 취소
+            reviewLikeRepository.delete(existingLike.get());
+            review.decrementLikeCount();
+            liked = false;
+        } else {
+            // 좋아요 추가
+            ReviewLike reviewLike = ReviewLike.builder()
+                    .review(review)
+                    .user(user)
+                    .build();
+            reviewLikeRepository.save(reviewLike);
+            review.incrementLikeCount();
+            liked = true;
+        }
+
+        return new ReviewLikeDto(reviewId, userId, liked);
     }
 }
