@@ -233,9 +233,7 @@ public class ReviewService {
     // 리뷰 물리 삭제
     @Transactional
     public void hardDelete(UUID reviewId) {
-        Review review =  reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
-        reviewRepository.delete(review);
+        reviewRepository.deleteById(reviewId);
     }
 
     // 리뷰 좋아요
