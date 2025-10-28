@@ -3,13 +3,16 @@ package com.deokhugam.backend.controller;
 import com.deokhugam.backend.dto.comment.CommentCreateRequest;
 import com.deokhugam.backend.dto.comment.CommentDto;
 import com.deokhugam.backend.dto.comment.CommentUpdateRequest;
+import com.deokhugam.backend.dto.cursor.CursorPageResponseCommentDto;
 import com.deokhugam.backend.service.CommentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.format.annotation.DateTimeFormat;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -68,5 +71,20 @@ public class CommentController {
     ) {
         commentService.hardDelete(commentId, requesterId);
         return ResponseEntity.noContent().build();
+    }
+
+    // 리뷰 댓글 목록 조회
+    @GetMapping
+    public ResponseEntity<CursorPageResponseCommentDto> getCommentsByReview(
+            @RequestParam("reviewId") UUID reviewId,
+            @RequestParam(value = "direction", defaultValue = "DESC") String direction,
+            @RequestParam(value = "cursor", required = false) String cursor,
+            @RequestParam(value = "after", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant after,
+            @RequestParam(value = "limit", defaultValue = "20") Integer limit
+    ) {
+        CursorPageResponseCommentDto response =
+                commentService.getCommentsByReview(reviewId, direction, cursor, after, limit);
+        return ResponseEntity.ok(response);
     }
 }
