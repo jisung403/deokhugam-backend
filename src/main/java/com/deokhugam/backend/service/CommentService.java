@@ -2,11 +2,13 @@ package com.deokhugam.backend.service;
 
 import com.deokhugam.backend.dto.comment.CommentCreateRequest;
 import com.deokhugam.backend.dto.comment.CommentDto;
+import com.deokhugam.backend.dto.comment.CommentUpdateRequest;
 import com.deokhugam.backend.entity.Comment;
 import com.deokhugam.backend.entity.Review;
 import com.deokhugam.backend.entity.User;
 import com.deokhugam.backend.mapper.CommentMapper;
 import com.deokhugam.backend.repository.CommentRepository;
+import com.deokhugam.backend.repository.ReviewRepository;
 import com.deokhugam.backend.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -22,51 +24,48 @@ import java.util.UUID;
 @Service
 public class CommentService {
     private final CommentRepository commentRepository;
-    // private final ReviewRepository reviewRepository;   // <- 구현후 활성화 예정
+    private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final CommentMapper commentMapper;
 
-    // 엔티티 매니저 (임시로 리뷰 관련 쿼리를 수행)
+    // 엔티티 매니저
     @PersistenceContext
-    private EntityManager em;
+    private EntityManager em; // review.commentCount 원자 증가용 (Repo 커스텀 없이 처리)
 
-    /**
-     * 댓글 생성
-     * @param requesterId 요청 헤더의 사용자 ID(인증된 사용자)
-     * @param request 생성 요청 바디
-     * @return 생성된 댓글의 DTO
-     * 구현나중에 해야함
-     */
+    // 댓글 생성
     @Transactional
     public CommentDto create(UUID requesterId, CommentCreateRequest request) {
 
         // 헤더의 사용자 ID와 바디의 userId가 동일해야 함 (보안상 이중 검증)
         if (!requesterId.equals(request.userId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "요청자와 작성자가 일치하지 않습니다."); // 403 반환
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "요청자와 작성자가 일치하지 않습니다.");
         }
 
-        // 사용자 존재 + 논리삭제 아님 확인 (deleted_at is null 조건)
-        User user = userRepository.findById(request.userId()) // 사용자 ID로 조회
-                .filter(u -> u.getDeletedAt() == null)        // 논리삭제되지 않은 경우만 통과
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다.")); // 없으면 404
-
-        // 리뷰 존재 + 논리삭제 아님 확인 (EntityManager로 직접 조회)
-        Review review = em.find(Review.class, request.reviewId()); // 1차 캐시/DB에서 리뷰 로드
-        if (review == null || review.getDeletedAt() != null) {     // 없거나 논리삭제면
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."); // 404 반환
+        // 본문 최소 검증 (trim은 매퍼에서 수행하지만, 빈 문자열은 여기서 차단)
+        String raw = request.content();
+        String normalized = raw == null ? "" : raw.trim();
+        if (normalized.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "댓글 내용은 비어 있을 수 없습니다.");
         }
 
-        // 댓글 엔티티 생성 (Auditing 으로 createdAt/updatedAt 자동 세팅)
-        Comment comment = Comment.builder()   // Lombok @SuperBuilder 사용
-                .review(review)               // 연관 리뷰 설정
-                .user(user)                   // 연관 사용자 설정
-                .content(request.content())   // 댓글 내용 설정
-                .build();                     // 인스턴스 생성
+        // 리뷰 조회 (기본 findById + 논리삭제 수동 필터)
+        Review review = reviewRepository.findById(request.reviewId())
+                .filter(r -> r.getDeletedAt() == null)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."));
+
+        // 사용자 조회 (기본 findById + 논리삭제 수동 필터)
+        User user = userRepository.findById(request.userId())
+                .filter(u -> u.getDeletedAt() == null)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."));
+
+
+        // 매퍼로 엔티티 생성 (빌더 내부 사용)
+        Comment comment = commentMapper.toEntity(request, user, review);
 
         // 저장
         Comment saved = commentRepository.save(comment); // DB에 insert
 
-        // 리뷰의 comment_count 증가 (ReviewRepository 없이 JPQL로 업데이트)
+        // 집계: review.commentCount 원자적 +1 (CRUD만 쓸 수 있어 JPQL로 처리)
         int updated = em.createQuery(
                         "update Review r set r.commentCount = r.commentCount + 1 where r.id = :id") // comment_count += 1
                 .setParameter("id", review.getId()) // 파라미터 바인딩
@@ -78,7 +77,7 @@ public class CommentService {
         }
 
         // 엔티티 → DTO 변환 후 반환
-        return commentMapper.toDto(saved); // CommentDto 생성하여 리턴
+        return commentMapper.toDto(saved);
     }
 
     // 댓글 상세 정보 조회
@@ -88,5 +87,77 @@ public class CommentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
         return commentMapper.toDto(comment);
     }
+
+    // 댓글 수정
+    @Transactional
+    public CommentDto updateComment(UUID commentId, UUID requesterId, CommentUpdateRequest request) {
+
+        // 활성 댓글만 조회
+        Comment comment = commentRepository.findByIdAndDeletedAtIsNull(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
+
+        // 권한 체크 (작성자 본인만)
+        if (!comment.getUser().getId().equals(requesterId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "댓글 수정 권한이 없습니다.");
+        }
+
+        // 내용 정규화 + 유효성 검사 (엔티티는 그대로, 서비스에서 처리)
+        String normalized = request.content() == null ? "" : request.content().trim();
+        if (normalized.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "댓글 내용은 비어 있을 수 없습니다.");
+        }
+
+        // 변경 없으면 no-op (updatedAt도 그대로 유지)
+        if (normalized.equals(comment.getContent())) {
+            return commentMapper.toDto(comment);
+        }
+
+        // 엔티티의 기존 도메인 메서드 사용 (엔티티 수정 불필요)
+        comment.update(new CommentUpdateRequest(normalized));
+
+        // 더티체킹으로 content 변경됨 → Auditing이 updatedAt 자동 갱신
+        return commentMapper.toDto(comment);
+    }
+
+    // 논리 삭제 (softDelete)
+    @Transactional
+    public void softDelete(UUID commentId, UUID requesterId) {
+        Comment comment = commentRepository.findByIdAndDeletedAtIsNull(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
+
+        if (!comment.getUser().getId().equals(requesterId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "댓글 삭제 권한이 없습니다.");
+        }
+
+        comment.softDelete(); // BaseSoftDeletableEntity의 공통 메서드 호출
+    }
+
+    // 물리 삭제 (hardDelete)
+    @Transactional
+    public void hardDelete(UUID commentId, UUID requesterId) {
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
+
+        if (!comment.getUser().getId().equals(requesterId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "댓글 삭제 권한이 없습니다.");
+        }
+
+        UUID reviewId = comment.getReview().getId();
+
+        commentRepository.delete(comment);
+
+        // 집계: commentCount 1 감소 (원자적 감소; 0 이하로 내려가는 것 방지)
+        em.createQuery(
+                        "update Review r set r.commentCount = r.commentCount - 1 " +
+                                "where r.id = :id and r.commentCount > 0")
+                .setParameter("id", reviewId)
+                .executeUpdate();
+
+        // 리팩토링 참고:
+        // - Notification.comment_id 가 FK ON DELETE SET NULL 이면 DB가 자동 반영
+        // - Review/Book 등 연쇄는 설계대로 동작 (여기선 Comment만 물리삭제)
+    }
+
+
 
 }

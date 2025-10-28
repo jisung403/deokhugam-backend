@@ -2,13 +2,13 @@ package com.deokhugam.backend.controller;
 
 import com.deokhugam.backend.dto.comment.CommentCreateRequest;
 import com.deokhugam.backend.dto.comment.CommentDto;
+import com.deokhugam.backend.dto.comment.CommentUpdateRequest;
 import com.deokhugam.backend.service.CommentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
@@ -37,5 +37,36 @@ public class CommentController {
     public ResponseEntity<CommentDto> getCommentById(@PathVariable UUID commentId) {
         CommentDto comment = commentService.getCommentById(commentId);
         return ResponseEntity.ok(comment);
+    }
+
+    // 댓글 수정
+    @PatchMapping("/{commentId}")
+    public ResponseEntity<CommentDto> update(
+            @RequestHeader("Deokhugam-Request-User-ID") UUID requesterId,
+            @PathVariable UUID commentId,
+            @RequestBody CommentUpdateRequest request
+    ) {
+        CommentDto updated = commentService.updateComment(commentId, requesterId, request);
+        return ResponseEntity.status(HttpStatus.OK).body(updated);
+    }
+
+    // 논리 삭제 (softDelete)
+    @DeleteMapping("/{commentId}")
+    public ResponseEntity<Void> softDelete(
+            @RequestHeader("Deokhugam-Request-User-ID") UUID requesterId,
+            @PathVariable UUID commentId
+    ) {
+        commentService.softDelete(commentId, requesterId);
+        return ResponseEntity.noContent().build();
+    }
+
+    // 물리 삭제 (hardDelete)
+    @DeleteMapping("/{commentId}/hard")
+    public ResponseEntity<Void> hardDelete(
+            @RequestHeader("Deokhugam-Request-User-ID") UUID requesterId,
+            @PathVariable UUID commentId
+    ) {
+        commentService.hardDelete(commentId, requesterId);
+        return ResponseEntity.noContent().build();
     }
 }
