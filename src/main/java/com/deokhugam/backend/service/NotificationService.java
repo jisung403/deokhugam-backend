@@ -23,6 +23,7 @@ public class NotificationService {
   private final NotificationRepository repository;
   private final NotificationMapper mapper;
 
+  //TODO TEST
   public NotificationDto getById(UUID id) {
     Notification notification = repository.findById(id)
         .orElseThrow(() -> new NoSuchElementException("Notification with id " + id + " not found"));
@@ -122,4 +123,5 @@ public class NotificationService {
         hasNext
     );
   }
+
 }

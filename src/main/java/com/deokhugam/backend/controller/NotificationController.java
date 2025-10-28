@@ -1,6 +1,5 @@
 package com.deokhugam.backend.controller;
 
-
 import com.deokhugam.backend.dto.cursor.CursorPageResponseNotificationDto;
 import com.deokhugam.backend.dto.notification.NotificationDto;
 import com.deokhugam.backend.dto.notification.NotificationUpdateRequest;
@@ -21,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/notifications")
@@ -29,6 +27,7 @@ public class NotificationController {
 
   private final NotificationService service;
 
+  //TODO TEST
   @PatchMapping("/{notificationId}")
   public NotificationDto updateRead(
       @PathVariable UUID notificationId,
