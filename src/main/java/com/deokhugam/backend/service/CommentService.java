@@ -3,6 +3,7 @@ package com.deokhugam.backend.service;
 import com.deokhugam.backend.dto.comment.CommentCreateRequest;
 import com.deokhugam.backend.dto.comment.CommentDto;
 import com.deokhugam.backend.dto.comment.CommentUpdateRequest;
+import com.deokhugam.backend.dto.cursor.CursorPageResponseCommentDto;
 import com.deokhugam.backend.entity.Comment;
 import com.deokhugam.backend.entity.Review;
 import com.deokhugam.backend.entity.User;
@@ -12,12 +13,14 @@ import com.deokhugam.backend.repository.ReviewRepository;
 import com.deokhugam.backend.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -156,6 +159,35 @@ public class CommentService {
         // 리팩토링 참고:
         // - Notification.comment_id 가 FK ON DELETE SET NULL 이면 DB가 자동 반영
         // - Review/Book 등 연쇄는 설계대로 동작 (여기선 Comment만 물리삭제)
+    }
+
+    /**
+     * 리뷰별 댓글 목록 조회
+     * - direction: DESC(기본)
+     * - cursor, after: optional
+     * - limit: 기본 20
+     */
+    @Transactional(readOnly = true)
+    public CursorPageResponseCommentDto getCommentsByReview(
+            UUID reviewId,
+            String direction,
+            String cursor,
+            Instant after,
+            Integer limit
+    ) {
+        Sort.Direction sortDirection = "ASC".equalsIgnoreCase(direction)
+                ? Sort.Direction.ASC
+                : Sort.Direction.DESC;
+
+        UUID cursorId = (cursor != null && !cursor.isBlank())
+                ? UUID.fromString(cursor)
+                : null;
+
+        int size = (limit != null && limit > 0) ? limit : 20;
+
+        return commentRepository.findByReviewIdWithCursor(
+                reviewId, sortDirection, cursorId, after, size
+        );
     }
 
 
