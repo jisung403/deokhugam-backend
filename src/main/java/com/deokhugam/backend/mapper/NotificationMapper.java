@@ -8,6 +8,7 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring")
 public interface NotificationMapper {
 
+  //TODO reviewTitle 변경해야함
   @Mapping(target = "reviewTitle",  ignore = true)
   @Mapping(target = "userId", source = "user.id")
   @Mapping(target = "reviewId", source = "review.id")
