@@ -49,4 +49,24 @@ public class CommentController {
         CommentDto updated = commentService.updateComment(commentId, requesterId, request);
         return ResponseEntity.status(HttpStatus.OK).body(updated);
     }
+
+    // 논리 삭제 (softDelete)
+    @DeleteMapping("/{commentId}")
+    public ResponseEntity<Void> softDelete(
+            @RequestHeader("Deokhugam-Request-User-ID") UUID requesterId,
+            @PathVariable UUID commentId
+    ) {
+        commentService.softDelete(commentId, requesterId);
+        return ResponseEntity.noContent().build();
+    }
+
+    // 물리 삭제 (hardDelete)
+    @DeleteMapping("/{commentId}/hard")
+    public ResponseEntity<Void> hardDelete(
+            @RequestHeader("Deokhugam-Request-User-ID") UUID requesterId,
+            @PathVariable UUID commentId
+    ) {
+        commentService.hardDelete(commentId, requesterId);
+        return ResponseEntity.noContent().build();
+    }
 }

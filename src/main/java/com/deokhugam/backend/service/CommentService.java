@@ -38,7 +38,7 @@ public class CommentService {
 
         // 헤더의 사용자 ID와 바디의 userId가 동일해야 함 (보안상 이중 검증)
         if (!requesterId.equals(request.userId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "요청자와 작성자가 일치하지 않습니다."); // 403 반환
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "요청자와 작성자가 일치하지 않습니다.");
         }
 
         // 본문 최소 검증 (trim은 매퍼에서 수행하지만, 빈 문자열은 여기서 차단)
@@ -119,6 +119,44 @@ public class CommentService {
         return commentMapper.toDto(comment);
     }
 
+    // 논리 삭제 (softDelete)
+    @Transactional
+    public void softDelete(UUID commentId, UUID requesterId) {
+        Comment comment = commentRepository.findByIdAndDeletedAtIsNull(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
+
+        if (!comment.getUser().getId().equals(requesterId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "댓글 삭제 권한이 없습니다.");
+        }
+
+        comment.softDelete(); // BaseSoftDeletableEntity의 공통 메서드 호출
+    }
+
+    // 물리 삭제 (hardDelete)
+    @Transactional
+    public void hardDelete(UUID commentId, UUID requesterId) {
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
+
+        if (!comment.getUser().getId().equals(requesterId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "댓글 삭제 권한이 없습니다.");
+        }
+
+        UUID reviewId = comment.getReview().getId();
+
+        commentRepository.delete(comment);
+
+        // 집계: commentCount 1 감소 (원자적 감소; 0 이하로 내려가는 것 방지)
+        em.createQuery(
+                        "update Review r set r.commentCount = r.commentCount - 1 " +
+                                "where r.id = :id and r.commentCount > 0")
+                .setParameter("id", reviewId)
+                .executeUpdate();
+
+        // 리팩토링 참고:
+        // - Notification.comment_id 가 FK ON DELETE SET NULL 이면 DB가 자동 반영
+        // - Review/Book 등 연쇄는 설계대로 동작 (여기선 Comment만 물리삭제)
+    }
 
 
 
