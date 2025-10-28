@@ -119,6 +119,18 @@ public class CommentService {
         return commentMapper.toDto(comment);
     }
 
+    @Transactional
+    public void softDelete(UUID commentId, UUID requesterId) {
+        Comment comment = commentRepository.findByIdAndDeletedAtIsNull(commentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."));
+
+        if (!comment.getUser().getId().equals(requesterId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "댓글 삭제 권한이 없습니다.");
+        }
+
+        comment.softDelete(); // BaseSoftDeletableEntity의 공통 메서드 호출
+    }
+
 
 
 
