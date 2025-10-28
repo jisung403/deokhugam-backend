@@ -59,4 +59,14 @@ public class CommentController {
         commentService.softDelete(commentId, requesterId);
         return ResponseEntity.noContent().build();
     }
+
+    // 물리 삭제 (hardDelete)
+    @DeleteMapping("/{commentId}/hard")
+    public ResponseEntity<Void> hardDelete(
+            @RequestHeader("Deokhugam-Request-User-ID") UUID requesterId,
+            @PathVariable UUID commentId
+    ) {
+        commentService.hardDelete(commentId, requesterId);
+        return ResponseEntity.noContent().build();
+    }
 }
