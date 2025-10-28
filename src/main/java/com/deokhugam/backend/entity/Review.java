@@ -6,7 +6,6 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
@@ -15,11 +14,14 @@ import java.util.Objects;
 
 @Getter
 @Entity
-@Table(name = "reviews",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_reviews_user_book",
-                columnNames = {"user_id", "book_id"}
-        )) // 유저별 도서에 리뷰 하나씩만 달 수 있으므로 unique 설정
+@Table(name = "reviews") // unique 제약조건 삭제
+// sql파일 추가하게 되면 DB 차원에서 조건부 unique 제약조건 걸 수 있음
+// 논리 삭제 후 리뷰 재등록이 제약때문에 불가능
+/*
+CREATE UNIQUE INDEX IF NOT EXISTS uk_reviews_user_book_active
+ON reviews(user_id, book_id)
+WHERE deleted_at IS NULL;
+ */
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class Review extends BaseSoftDeletableEntity {
