@@ -33,6 +33,7 @@ public class NotificationService {
   private final UserRepository userRepository;
   private final CommentRepository commentRepository;
 
+  //TODO TEST
   public NotificationDto getById(UUID id) {
     Notification notification = repository.findById(id)
         .orElseThrow(() -> new NoSuchElementException("Notification with id " + id + " not found"));
