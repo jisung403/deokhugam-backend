@@ -1,0 +1,65 @@
+package com.deokhugam.backend.controller;
+
+import com.deokhugam.backend.dto.book.BookCreateRequest;
+import com.deokhugam.backend.dto.book.BookDto;
+import com.deokhugam.backend.dto.book.BookUpdateRequest;
+import com.deokhugam.backend.service.BookService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import jakarta.validation.Valid;
+
+import java.util.UUID;
+
+@RequiredArgsConstructor
+@RestController // REST 컨트롤러를 선언하는 애노테이션
+@RequestMapping("/api/books") // 이 컨트롤러의 기본 URL 경로를 지정
+public class BookController { // 도서 관련 HTTP 요청을 처리하는 컨트롤러 클래스 선언
+    private final BookService bookService; // 서비스 의존성 필드 선언
+
+    // 도서 등록
+    @PostMapping(consumes = "multipart/form-data") // 멀티파트 폼 데이터로만 소비하는 POST 엔드포인트 선언
+    public ResponseEntity<BookDto> create( // 도서 등록 요청을 처리하는 메서드 선언
+                                           @RequestPart("bookData") @Valid BookCreateRequest bookData, // 'bookData' 파트를 JSON으로 역직렬화하고 검증을 수행
+                                           @RequestPart(name = "thumbnailImage", required = false) MultipartFile thumbnailImage // 'thumbnailImage' 파트는 선택적 파일로 받음
+    ) {
+        BookDto result = bookService.create(bookData, thumbnailImage); // 서비스에 등록을 위임하고 결과 DTO를 받음
+        return ResponseEntity.status(201).body(result); // 201 Created 상태 코드와 함께 결과를 응답 본문으로 반환
+    }
+
+    // 도서 상세 정보 조회
+    @GetMapping("/{bookId}") // /api/books/{bookId} 요청 매핑
+    public ResponseEntity<BookDto> getBookById(@PathVariable UUID bookId) { // 경로 변수로 UUID 받기
+        BookDto dto = bookService.getById(bookId); // 서비스 호출
+        return ResponseEntity.ok(dto); // 200 OK 응답으로 DTO 반환
+    }
+
+    // 도서 수정
+    @PatchMapping(value = "/{bookId}", consumes = "multipart/form-data") // 멀티파트 PATCH 엔드포인트 선언
+    public ResponseEntity<BookDto> update( // 도서 정보 수정 핸들러
+                                           @PathVariable UUID bookId, // 경로 변수로 도서 ID 수신
+                                           @RequestPart("bookData") @Valid BookUpdateRequest bookData, // 'bookData' 파트(JSON) 바인딩 및 검증
+                                           @RequestPart(name = "thumbnailImage", required = false) MultipartFile thumbnailImage // 'thumbnailImage' 파트(선택)
+    ) {
+        BookDto dto = bookService.update(bookId, bookData, thumbnailImage); // 서비스에 수정 위임
+        return ResponseEntity.ok(dto); // 200 OK로 결과 반환
+    }
+
+    // 도서 논리 삭제 (소프트)
+    @DeleteMapping("/{bookId}") // DELETE /api/books/{bookId} 매핑
+    public ResponseEntity<Void> delete(@PathVariable UUID bookId) { // 경로 변수로 도서 ID 수신
+        bookService.softDelete(bookId); // 서비스에 논리 삭제 위임
+        return ResponseEntity.noContent().build(); // 204 No Content 반환
+    }
+
+    // 도서 물리 삭제 (하드)
+    @DeleteMapping("/{bookId}/hard") // DELETE /api/books/{bookId}/hard 요청을 매핑
+    public ResponseEntity<Void> hardDelete(@PathVariable UUID bookId) { // 경로 변수로 도서 ID를 전달받는 메서드
+        bookService.hardDelete(bookId); // 서비스에 물리 삭제를 위임
+        return ResponseEntity.noContent().build(); // 204 No Content를 반환
+    }
+
+
+
+}

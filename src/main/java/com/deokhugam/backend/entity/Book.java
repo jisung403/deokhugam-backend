@@ -66,4 +66,8 @@ public class Book extends BaseSoftDeletableEntity {
             this.publishedDate = request.publishedDate();
         }
     }
+
+    public void updateThumbnailUrl(String newThumbnailUrl) { // 썸네일 URL을 변경하는 도메인 메서드
+        this.thumbnailUrl = newThumbnailUrl; // 전달된 새 URL을 엔티티 필드에 반영
+    }
 }
