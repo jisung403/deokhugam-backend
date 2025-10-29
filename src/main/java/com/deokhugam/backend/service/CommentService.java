@@ -27,6 +27,7 @@ public class CommentService {
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final CommentMapper commentMapper;
+    private final NotificationService notificationService;
 
     // 엔티티 매니저
     @PersistenceContext
@@ -74,6 +75,11 @@ public class CommentService {
         // 업데이트가 1건이 아니면 비정상으로 판단
         if (updated != 1) { // 동시성/상태 이상 등
             throw new ResponseStatusException(HttpStatus.CONFLICT, "리뷰 집계 업데이트에 실패했습니다."); // 409 반환
+        }
+
+        // 알림 생성 (본인이 아니면) ->
+        if (!review.getUser().getId().equals(user.getId())) {
+            notificationService.createCommentNotification(review.getId(), saved.getId(), user.getId(), review.getUser().getId());
         }
 
         // 엔티티 → DTO 변환 후 반환
