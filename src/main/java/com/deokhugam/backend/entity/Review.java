@@ -36,8 +36,8 @@ public class Review extends BaseSoftDeletableEntity {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Book book;
 
-    @Lob
-    @Column(nullable = false)
+    // 쿼리 오류나서 @Lob 제거
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
     @Column(nullable = false)

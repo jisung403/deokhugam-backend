@@ -19,29 +19,6 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     @Query("SELECT r FROM Review r WHERE r.id = :id AND r.deletedAt IS NULL")
     Optional<Review> findById(@Param("id") UUID id);
 
-    // ========== 일반 리뷰 목록 (최신순, soft delete 제외) ==========
-    @Query("SELECT r FROM Review r WHERE r.deletedAt IS NULL ORDER BY r.createdAt DESC")
-    List<Review> findAllByOrderByCreatedAtDesc(Pageable pageable);
-
-    @Query("SELECT r FROM Review r WHERE r.createdAt < :createdAt AND r.deletedAt IS NULL ORDER BY r.createdAt DESC")
-    List<Review> findByCreatedAtBeforeOrderByCreatedAtDesc(
-            @Param("createdAt") Instant createdAt,
-            Pageable pageable
-    );
-
-    @Query("SELECT r FROM Review r WHERE r.book.id = :bookId AND r.deletedAt IS NULL ORDER BY r.createdAt DESC")
-    List<Review> findByBookIdOrderByCreatedAtDesc(
-            @Param("bookId") UUID bookId,
-            Pageable pageable
-    );
-
-    @Query("SELECT r FROM Review r WHERE r.book.id = :bookId AND r.createdAt < :createdAt AND r.deletedAt IS NULL ORDER BY r.createdAt DESC")
-    List<Review> findByBookIdAndCreatedAtBeforeOrderByCreatedAtDesc(
-            @Param("bookId") UUID bookId,
-            @Param("createdAt") Instant createdAt,
-            Pageable pageable
-    );
-
     // ========== 인기 리뷰 (좋아요순, soft delete 제외) ==========
     @Query("SELECT r FROM Review r WHERE r.deletedAt IS NULL ORDER BY r.likeCount DESC, r.createdAt DESC")
     List<Review> findAllByOrderByLikeCountDescCreatedAtDesc(Pageable pageable);
@@ -72,4 +49,93 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             @Param("userId") UUID userId,
             @Param("bookId") UUID bookId
     );
+
+    // ========== 리뷰 목록 조회(rating 정렬 + keyword 검색) ==========
+    @Query("""
+    SELECT r FROM Review r 
+    LEFT JOIN r.user u
+    LEFT JOIN r.book b
+    WHERE (:bookId IS NULL OR r.book.id = :bookId)
+    AND (
+        :keyword IS NULL OR :keyword = '' OR
+        LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+        LOWER(r.content) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+        LOWER(b.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+    )
+    AND (
+        :ratingCursor IS NULL OR :createdAtCursor IS NULL OR
+        (:isAsc = true AND (r.rating > :ratingCursor OR (r.rating = :ratingCursor AND r.createdAt < :createdAtCursor))) OR
+        (:isAsc = false AND (r.rating < :ratingCursor OR (r.rating = :ratingCursor AND r.createdAt < :createdAtCursor)))
+    )
+    ORDER BY 
+        CASE WHEN :isAsc = true THEN r.rating END ASC,
+        CASE WHEN :isAsc = false THEN r.rating END DESC,
+        r.createdAt DESC
+    """)
+    List<Review> findWithRatingSort(
+            @Param("bookId") UUID bookId,
+            @Param("ratingCursor") Integer ratingCursor,
+            @Param("createdAtCursor") Instant createdAtCursor,
+            @Param("isAsc") boolean isAsc,
+            @Param("keyword") String keyword,
+            Pageable pageable
+    );
+
+    // ========== 리뷰 목록 조회(createdAt 정렬 + keyword 검색) ==========
+    @Query("""
+    SELECT r FROM Review r 
+    LEFT JOIN r.user u
+    LEFT JOIN r.book b
+    WHERE (:bookId IS NULL OR r.book.id = :bookId)
+    AND (
+        :keyword IS NULL OR :keyword = '' OR
+        LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+        LOWER(r.content) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+        LOWER(b.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+    )
+    AND (
+        :cursor IS NULL OR
+        (:isAsc = true AND r.createdAt > :cursor) OR
+        (:isAsc = false AND r.createdAt < :cursor)
+    )
+    ORDER BY 
+        CASE WHEN :isAsc = true THEN r.createdAt END ASC,
+        CASE WHEN :isAsc = false THEN r.createdAt END DESC
+    """)
+    List<Review> findWithCreatedAtSort(
+            @Param("bookId") UUID bookId,
+            @Param("cursor") Instant cursor,
+            @Param("isAsc") boolean isAsc,
+            @Param("keyword") String keyword,
+            Pageable pageable
+    );
+
+    // ========== 검색 결과 총 개수 조회 ==========
+    @Query("""
+    SELECT COUNT(r) FROM Review r 
+    LEFT JOIN r.user u
+    LEFT JOIN r.book b
+    WHERE (:bookId IS NULL OR r.book.id = :bookId)
+    AND (
+        LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+        LOWER(r.content) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+        LOWER(b.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+    )
+    """)
+    long countByBookIdAndKeyword(
+            @Param("bookId") UUID bookId,
+            @Param("keyword") String keyword
+    );
+
+    @Query("""
+    SELECT COUNT(r) FROM Review r 
+    LEFT JOIN r.user u
+    LEFT JOIN r.book b
+    WHERE (
+        LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+        LOWER(r.content) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+        LOWER(b.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+    )
+    """)
+    long countByKeyword(@Param("keyword") String keyword);
 }

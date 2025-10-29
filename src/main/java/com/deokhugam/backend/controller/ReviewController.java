@@ -26,9 +26,14 @@ public class ReviewController {
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) UUID bookId,
+            @RequestParam(defaultValue = "createdAt") String orderBy,
+            @RequestParam(defaultValue = "DESC") String direction,
+            @RequestParam(required = false) String keyword,
             @RequestHeader(value = "deokhugam-request-user-id", required = false) UUID userId
     ) {
-        CursorPageResponseReviewDto reviews = reviewService.findReviews(cursor, size, bookId, userId);
+        CursorPageResponseReviewDto reviews = reviewService.findReviews(
+                cursor, size, bookId, orderBy, direction, keyword, userId
+        );
         return ResponseEntity.ok(reviews);
     }
 

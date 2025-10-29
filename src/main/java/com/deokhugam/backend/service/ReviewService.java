@@ -36,19 +36,45 @@ public class ReviewService {
 
     // 리뷰 목록 조회 (Cursor 기반)
     @Transactional(readOnly = true)
-    public CursorPageResponseReviewDto findReviews(String cursor, int size, UUID bookId, UUID userId) {
-        Instant cursorAfter = cursor != null ? Instant.parse(cursor) : null;
+    public CursorPageResponseReviewDto findReviews(
+            String cursor,
+            int size,
+            UUID bookId,
+            String orderBy,
+            String direction,
+            String keyword,
+            UUID userId
+    ) {
+        // 정렬 기준 및 방향 설정 (기본값: createdAt, DESC)
+        String sortField = (orderBy != null && orderBy.equalsIgnoreCase("rating")) ? "rating" : "createdAt";
+        boolean isAsc = direction != null && direction.equalsIgnoreCase("ASC");
 
-        // 커서 기반 조회 (createdAt 기준)
+        // 커서 파싱 (복합 커서: "주정렬값,createdAt" 형태)
+        Integer ratingCursor = null;
+        Instant createdAtCursor = null;
+
+        if (cursor != null && !cursor.isEmpty()) {
+            String[] parts = cursor.split(",");
+            if (sortField.equals("rating")) {
+                ratingCursor = Integer.parseInt(parts[0]);
+                createdAtCursor = parts.length > 1 ? Instant.parse(parts[1]) : null;
+            } else {
+                createdAtCursor = Instant.parse(parts[0]);
+            }
+        }
+
+        // 커서 기반 조회
         List<Review> reviews;
-        if (bookId != null) {
-            reviews = cursorAfter != null
-                    ? reviewRepository.findByBookIdAndCreatedAtBeforeOrderByCreatedAtDesc(bookId, cursorAfter, PageRequest.of(0, size + 1))
-                    : reviewRepository.findByBookIdOrderByCreatedAtDesc(bookId, PageRequest.of(0, size + 1));
+        PageRequest pageRequest = PageRequest.of(0, size + 1);
+
+        if (sortField.equals("rating")) {
+            reviews = reviewRepository.findWithRatingSort(
+                    bookId, ratingCursor, createdAtCursor, isAsc, keyword, pageRequest
+            );
         } else {
-            reviews = cursorAfter != null
-                    ? reviewRepository.findByCreatedAtBeforeOrderByCreatedAtDesc(cursorAfter, PageRequest.of(0, size + 1))
-                    : reviewRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, size + 1));
+            reviews = reviewRepository.findWithCreatedAtSort(
+                    bookId, createdAtCursor, isAsc, keyword, pageRequest
+            );
         }
 
         // hasNext 판단을 위해 size + 1개 조회
@@ -58,9 +84,7 @@ public class ReviewService {
         }
 
         // 좋아요 정보 조회
-//        UUID currentUserId = getCurrentUserId();
         List<ReviewDto> reviewDtos;
-
         if (userId != null) {
             List<UUID> reviewIds = reviews.stream()
                     .map(Review::getId)
@@ -80,19 +104,33 @@ public class ReviewService {
                     .toList();
         }
 
-        // 다음 커서 생성
+        // 다음 커서 생성 (복합 커서)
         String nextCursor = null;
         Instant nextAfter = null;
         if (hasNext && !reviews.isEmpty()) {
             Review lastReview = reviews.get(reviews.size() - 1);
             nextAfter = lastReview.getCreatedAt();
-            nextCursor = nextAfter.toString();
+
+            if (sortField.equals("rating")) {
+                // "rating,createdAt" 형태
+                nextCursor = lastReview.getRating() + "," + nextAfter.toString();
+            } else {
+                // "createdAt" 형태
+                nextCursor = nextAfter.toString();
+            }
         }
 
         // 전체 개수 조회
-        long totalElements = bookId != null
-                ? reviewRepository.countByBookId(bookId)
-                : reviewRepository.count();
+        long totalElements;
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            totalElements = bookId != null
+                    ? reviewRepository.countByBookIdAndKeyword(bookId, keyword)
+                    : reviewRepository.countByKeyword(keyword);
+        } else {
+            totalElements = bookId != null
+                    ? reviewRepository.countByBookId(bookId)
+                    : reviewRepository.count();
+        }
 
         return new CursorPageResponseReviewDto(
                 reviewDtos,
