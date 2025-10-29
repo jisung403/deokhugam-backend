@@ -11,31 +11,6 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring")
 public interface ReviewMapper {
 
-    /*
-    ReviewEntity
-    private User user;
-    private Book book;
-    private String content;
-    private Integer rating;
-    private Integer likeCount = 0;
-    private Integer commentCount = 0
-
-    ReviewDto
-    UUID id,
-        UUID bookId,
-        String bookTitle,
-        String bookThumbnailUrl,
-        UUID userId,
-        String userNickname,
-        String content,
-        int rating,
-        int likeCount,
-        int commentCount,
-        boolean likedByMe,
-        Instant createdAt,
-        Instant updatedAt
-     */
-
     @Mapping(target = "book", source = "book")
     @Mapping(target = "user", source = "user")
     @Mapping(target = "content", source = "req.content")

@@ -1,19 +1,16 @@
 package com.deokhugam.backend.service;
 
+import com.deokhugam.backend.dto.cursor.CursorPageResponsePopularReviewDto;
 import com.deokhugam.backend.dto.cursor.CursorPageResponseReviewDto;
+import com.deokhugam.backend.dto.dashboard.PopularReviewDto;
 import com.deokhugam.backend.dto.review.ReviewCreateRequest;
 import com.deokhugam.backend.dto.review.ReviewDto;
 import com.deokhugam.backend.dto.review.ReviewLikeDto;
 import com.deokhugam.backend.dto.review.ReviewUpdateRequest;
-import com.deokhugam.backend.entity.Book;
-import com.deokhugam.backend.entity.Review;
-import com.deokhugam.backend.entity.ReviewLike;
-import com.deokhugam.backend.entity.User;
+import com.deokhugam.backend.entity.*;
+import com.deokhugam.backend.mapper.PopularReviewMapper;
 import com.deokhugam.backend.mapper.ReviewMapper;
-import com.deokhugam.backend.repository.BookRepository;
-import com.deokhugam.backend.repository.ReviewLikeRepository;
-import com.deokhugam.backend.repository.ReviewRepository;
-import com.deokhugam.backend.repository.UserRepository;
+import com.deokhugam.backend.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -29,9 +26,11 @@ public class ReviewService {
     private final BookRepository bookRepository;
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
+    private final PopularReviewRepository popularReviewRepository;
     private final NotificationService notificationService;
 
     private final ReviewMapper reviewMapper;
+    private final PopularReviewMapper popularReviewMapper;
 
 
     // 리뷰 목록 조회 (Cursor 기반)
@@ -162,41 +161,46 @@ public class ReviewService {
         return reviewMapper.toReviewDto(review, false);
     }
 
-    // 인기 리뷰 목록 조회 (좋아요 순)
+    // 인기 리뷰 목록 조회 (Period 기반)
     @Transactional(readOnly = true)
-    public CursorPageResponseReviewDto findPopularReviews(String cursor, int size, UUID userId) {
-        // 커서 파싱: "likeCount_createdAt" 형식
-        Integer cursorLikeCount = null;
+    public CursorPageResponsePopularReviewDto findPopularReviews(
+            String cursor,
+            int size,
+            Period period,
+            String direction,
+            UUID userId
+    ) {
+        // 커서 파싱: "score,createdAt" 형식
+        Double cursorScore = null;
         Instant cursorCreatedAt = null;
 
-        if (cursor != null) {
-            String[] parts = cursor.split("_");
-            cursorLikeCount = Integer.parseInt(parts[0]);
-            cursorCreatedAt = Instant.parse(parts[1]);
+        if (cursor != null && !cursor.isEmpty()) {
+            String[] parts = cursor.split(",");
+            cursorScore = Double.parseDouble(parts[0]);
+            cursorCreatedAt = parts.length > 1 ? Instant.parse(parts[1]) : null;
         }
 
-        // 커서 기반 조회 (likeCount 내림차순, createdAt 내림차순)
-        List<Review> reviews;
-        if (cursorLikeCount != null && cursorCreatedAt != null) {
-            reviews = reviewRepository.findPopularReviewsWithCursor(
-                    cursorLikeCount,
-                    cursorCreatedAt,
-                    PageRequest.of(0, size + 1)
-            );
-        } else {
-            reviews = reviewRepository.findAllByOrderByLikeCountDescCreatedAtDesc(
-                    PageRequest.of(0, size + 1)
-            );
-        }
+        // PopularReview 조회 (내림차순 고정)
+        List<PopularReview> popularReviews;
+        PageRequest pageRequest = PageRequest.of(0, size + 1);
+
+        popularReviews = popularReviewRepository.findPopularReviewsWithCursor(
+                period, cursorScore, cursorCreatedAt, pageRequest
+        );
 
         // hasNext 판단
-        boolean hasNext = reviews.size() > size;
+        boolean hasNext = popularReviews.size() > size;
         if (hasNext) {
-            reviews = reviews.subList(0, size);
+            popularReviews = popularReviews.subList(0, size);
         }
 
+        // Review ID 추출
+        List<Review> reviews = popularReviews.stream()
+                .map(PopularReview::getReview)
+                .toList();
+
         // 좋아요 정보 조회
-        List<ReviewDto> reviewDtos;
+        List<PopularReviewDto> popularReviewDtos;
 
         if (userId != null) {
             List<UUID> reviewIds = reviews.stream()
@@ -205,35 +209,36 @@ public class ReviewService {
             Set<UUID> likedReviewIds = reviewLikeRepository
                     .findLikedReviewIdsByUserIdAndReviewIds(userId, reviewIds);
 
-            reviewDtos = reviews.stream()
-                    .map(review -> reviewMapper.toReviewDto(
-                            review,
-                            likedReviewIds.contains(review.getId())
+            popularReviewDtos = popularReviews.stream()
+                    .map(popularReview -> popularReviewMapper.toPopularReviewDto(
+                            popularReview,
+                            likedReviewIds.contains(popularReview.getReview().getId())
                     ))
                     .toList();
         } else {
-            reviewDtos = reviews.stream()
-                    .map(review -> reviewMapper.toReviewDto(review, false))
+            popularReviewDtos = popularReviews.stream()
+                    .map(popularReview -> popularReviewMapper.toPopularReviewDto(popularReview, false))
                     .toList();
         }
 
         // 다음 커서 생성
         String nextCursor = null;
         Instant nextAfter = null;
-        if (hasNext && !reviews.isEmpty()) {
-            Review lastReview = reviews.get(reviews.size() - 1);
-            nextAfter = lastReview.getCreatedAt();
-            // "likeCount_createdAt" 형식으로 커서 생성
-            nextCursor = lastReview.getLikeCount() + "_" + nextAfter.toString();
+        if (hasNext && !popularReviews.isEmpty()) {
+            PopularReview lastPopularReview = popularReviews.get(popularReviews.size() - 1);
+            nextAfter = lastPopularReview.getReview().getCreatedAt();
+            // "score,createdAt" 형식으로 커서 생성
+            nextCursor = lastPopularReview.getScore() + "," + nextAfter.toString();
         }
 
-        long totalElements = reviewRepository.count();
+        // 전체 개수 조회
+        long totalElements = popularReviewRepository.countByPeriod(period);
 
-        return new CursorPageResponseReviewDto(
-                reviewDtos,
+        return new CursorPageResponsePopularReviewDto(
+                popularReviewDtos,
                 nextCursor,
                 nextAfter,
-                reviewDtos.size(),
+                popularReviewDtos.size(),
                 totalElements,
                 hasNext
         );

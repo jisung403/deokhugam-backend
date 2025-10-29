@@ -1,5 +1,7 @@
 package com.deokhugam.backend.repository;
 
+import com.deokhugam.backend.entity.Period;
+import com.deokhugam.backend.entity.PopularReview;
 import com.deokhugam.backend.entity.Review;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -18,23 +20,6 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     // ========== 단일 조회 (soft delete 체크) ==========
     @Query("SELECT r FROM Review r WHERE r.id = :id AND r.deletedAt IS NULL")
     Optional<Review> findById(@Param("id") UUID id);
-
-    // ========== 인기 리뷰 (좋아요순, soft delete 제외) ==========
-    @Query("SELECT r FROM Review r WHERE r.deletedAt IS NULL ORDER BY r.likeCount DESC, r.createdAt DESC")
-    List<Review> findAllByOrderByLikeCountDescCreatedAtDesc(Pageable pageable);
-
-    @Query("""
-        SELECT r FROM Review r 
-        WHERE r.deletedAt IS NULL
-          AND (r.likeCount < :likeCount 
-               OR (r.likeCount = :likeCount AND r.createdAt < :createdAt))
-        ORDER BY r.likeCount DESC, r.createdAt DESC
-    """)
-    List<Review> findPopularReviewsWithCursor(
-            @Param("likeCount") Integer likeCount,
-            @Param("createdAt") Instant createdAt,
-            Pageable pageable
-    );
 
     // ========== 개수 조회 (soft delete 제외) ==========
     @Query("SELECT COUNT(r) FROM Review r WHERE r.deletedAt IS NULL")

@@ -1,10 +1,12 @@
 package com.deokhugam.backend.controller;
 
+import com.deokhugam.backend.dto.cursor.CursorPageResponsePopularReviewDto;
 import com.deokhugam.backend.dto.cursor.CursorPageResponseReviewDto;
 import com.deokhugam.backend.dto.review.ReviewCreateRequest;
 import com.deokhugam.backend.dto.review.ReviewDto;
 import com.deokhugam.backend.dto.review.ReviewLikeDto;
 import com.deokhugam.backend.dto.review.ReviewUpdateRequest;
+import com.deokhugam.backend.entity.Period;
 import com.deokhugam.backend.service.ReviewService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -87,12 +89,16 @@ public class ReviewController {
 
     // 인기 리뷰 목록 조회
     @GetMapping("/popular")
-    public ResponseEntity<CursorPageResponseReviewDto> findPopularReviews (
+    public ResponseEntity<CursorPageResponsePopularReviewDto> findPopularReviews (
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "ALL_TIME") Period period,
+            @RequestParam(defaultValue = "DESC") String direction,
             @RequestHeader(value = "deokhugam-request-user-id", required = false) UUID userId
     ) {
-        CursorPageResponseReviewDto popularReviews = reviewService.findPopularReviews(cursor, size, userId);
+        CursorPageResponsePopularReviewDto popularReviews = reviewService.findPopularReviews(
+                cursor, size, period, direction, userId
+        );
         return ResponseEntity.ok(popularReviews);
     }
 
