@@ -55,7 +55,8 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     SELECT r FROM Review r 
     LEFT JOIN r.user u
     LEFT JOIN r.book b
-    WHERE (:bookId IS NULL OR r.book.id = :bookId)
+    WHERE r.deletedAt IS NULL
+    AND (:bookId IS NULL OR r.book.id = :bookId)
     AND (
         :keyword IS NULL OR :keyword = '' OR
         LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
@@ -86,7 +87,8 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     SELECT r FROM Review r 
     LEFT JOIN r.user u
     LEFT JOIN r.book b
-    WHERE (:bookId IS NULL OR r.book.id = :bookId)
+    WHERE r.deletedAt IS NULL
+    AND (:bookId IS NULL OR r.book.id = :bookId)
     AND (
         :keyword IS NULL OR :keyword = '' OR
         LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
@@ -115,7 +117,8 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     SELECT COUNT(r) FROM Review r 
     LEFT JOIN r.user u
     LEFT JOIN r.book b
-    WHERE (:bookId IS NULL OR r.book.id = :bookId)
+    WHERE r.deletedAt IS NULL
+    AND (:bookId IS NULL OR r.book.id = :bookId)
     AND (
         LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
         LOWER(r.content) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
@@ -131,7 +134,8 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     SELECT COUNT(r) FROM Review r 
     LEFT JOIN r.user u
     LEFT JOIN r.book b
-    WHERE (
+    WHERE r.deletedAt IS NULL
+    AND (
         LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
         LOWER(r.content) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
         LOWER(b.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
