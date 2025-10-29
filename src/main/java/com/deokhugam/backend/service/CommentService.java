@@ -3,6 +3,7 @@ package com.deokhugam.backend.service;
 import com.deokhugam.backend.dto.comment.CommentCreateRequest;
 import com.deokhugam.backend.dto.comment.CommentDto;
 import com.deokhugam.backend.dto.comment.CommentUpdateRequest;
+import com.deokhugam.backend.dto.cursor.CursorPageResponseCommentDto;
 import com.deokhugam.backend.entity.Comment;
 import com.deokhugam.backend.entity.Review;
 import com.deokhugam.backend.entity.User;
@@ -12,12 +13,14 @@ import com.deokhugam.backend.repository.ReviewRepository;
 import com.deokhugam.backend.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -27,6 +30,7 @@ public class CommentService {
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final CommentMapper commentMapper;
+    private final NotificationService notificationService;
 
     // 엔티티 매니저
     @PersistenceContext
@@ -74,6 +78,11 @@ public class CommentService {
         // 업데이트가 1건이 아니면 비정상으로 판단
         if (updated != 1) { // 동시성/상태 이상 등
             throw new ResponseStatusException(HttpStatus.CONFLICT, "리뷰 집계 업데이트에 실패했습니다."); // 409 반환
+        }
+
+        // 알림 생성 (본인이 아니면) ->
+        if (!review.getUser().getId().equals(user.getId())) {
+            notificationService.createCommentNotification(review.getId(), saved.getId(), user.getId(), review.getUser().getId());
         }
 
         // 엔티티 → DTO 변환 후 반환
@@ -156,6 +165,35 @@ public class CommentService {
         // 리팩토링 참고:
         // - Notification.comment_id 가 FK ON DELETE SET NULL 이면 DB가 자동 반영
         // - Review/Book 등 연쇄는 설계대로 동작 (여기선 Comment만 물리삭제)
+    }
+
+    /**
+     * 리뷰별 댓글 목록 조회
+     * - direction: DESC(기본)
+     * - cursor, after: optional
+     * - limit: 기본 20
+     */
+    @Transactional(readOnly = true)
+    public CursorPageResponseCommentDto getCommentsByReview(
+            UUID reviewId,
+            String direction,
+            String cursor,
+            Instant after,
+            Integer limit
+    ) {
+        Sort.Direction sortDirection = "ASC".equalsIgnoreCase(direction)
+                ? Sort.Direction.ASC
+                : Sort.Direction.DESC;
+
+        UUID cursorId = (cursor != null && !cursor.isBlank())
+                ? UUID.fromString(cursor)
+                : null;
+
+        int size = (limit != null && limit > 0) ? limit : 20;
+
+        return commentRepository.findByReviewIdWithCursor(
+                reviewId, sortDirection, cursorId, after, size
+        );
     }
 
 
