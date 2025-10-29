@@ -9,6 +9,7 @@ import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 @Getter
@@ -28,7 +29,7 @@ public class PopularReview extends BaseEntity {
     private Period period;
 
     @Column(name = "period_date", nullable = false)
-    private LocalDate periodDate;
+    private Instant periodDate;
 
     @Column(nullable = false)
     private Long rank;
