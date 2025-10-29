@@ -29,6 +29,7 @@ public class ReviewService {
     private final BookRepository bookRepository;
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     private final ReviewMapper reviewMapper;
 
@@ -264,6 +265,11 @@ public class ReviewService {
             reviewLikeRepository.save(reviewLike);
             review.incrementLikeCount();
             liked = true;
+            
+            // 알림 생성 (본인이 아니면)
+            if (!review.getUser().getId().equals(userId)) {
+                notificationService.createLikeNotification(reviewId, userId, review.getUser().getId());
+            }
         }
 
         return new ReviewLikeDto(reviewId, userId, liked);

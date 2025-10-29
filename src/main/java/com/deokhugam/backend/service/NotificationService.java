@@ -3,9 +3,16 @@ package com.deokhugam.backend.service;
 import com.deokhugam.backend.dto.cursor.CursorPageResponseNotificationDto;
 import com.deokhugam.backend.dto.notification.NotificationDto;
 import com.deokhugam.backend.dto.notification.NotificationUpdateRequest;
+import com.deokhugam.backend.entity.Comment;
 import com.deokhugam.backend.entity.Notification;
+import com.deokhugam.backend.entity.Review;
+import com.deokhugam.backend.entity.User;
+import com.deokhugam.backend.entity.Period;
 import com.deokhugam.backend.mapper.NotificationMapper;
+import com.deokhugam.backend.repository.CommentRepository;
 import com.deokhugam.backend.repository.NotificationRepository;
+import com.deokhugam.backend.repository.ReviewRepository;
+import com.deokhugam.backend.repository.UserRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -22,6 +29,9 @@ public class NotificationService {
 
   private final NotificationRepository repository;
   private final NotificationMapper mapper;
+  private final ReviewRepository reviewRepository;
+  private final UserRepository userRepository;
+  private final CommentRepository commentRepository;
 
   //TODO TEST
   public NotificationDto getById(UUID id) {
@@ -124,4 +134,92 @@ public class NotificationService {
     );
   }
 
+  @Transactional
+  public void createLikeNotification(UUID reviewId, UUID actorUserId, UUID targetUserId) {
+    Review review = reviewRepository.findById(reviewId)
+        .orElseThrow(() -> new NoSuchElementException("Review not found: " + reviewId));
+    
+    UUID actualTargetUserId = (targetUserId != null) ? targetUserId : review.getUser().getId();
+    
+    if (actorUserId.equals(actualTargetUserId)) {
+      return;
+    }
+    
+    User targetUser = userRepository.findById(actualTargetUserId)
+        .orElseThrow(() -> new NoSuchElementException("User not found: " + actualTargetUserId));
+    
+    User actorUser = userRepository.findById(actorUserId)
+        .orElseThrow(() -> new NoSuchElementException("User not found: " + actorUserId));
+
+    String content = String.format("[%s]님이 나의 리뷰를 좋아합니다.", actorUser.getNickname());
+
+    Notification notification = Notification.builder()
+        .user(targetUser)
+        .review(review)
+        .actorUser(actorUser)
+        .content(content)
+        .confirmed(false)
+        .build();
+
+    repository.save(notification);
+  }
+
+  @Transactional
+  public void createCommentNotification(UUID reviewId, UUID commentId, UUID actorUserId, UUID targetUserId) {
+    if (actorUserId.equals(targetUserId)) {
+      return;
+    }
+
+    Review review = reviewRepository.findById(reviewId)
+        .orElseThrow(() -> new NoSuchElementException("Review not found: " + reviewId));
+    
+    User targetUser = userRepository.findById(targetUserId)
+        .orElseThrow(() -> new NoSuchElementException("User not found: " + targetUserId));
+    
+    User actorUser = userRepository.findById(actorUserId)
+        .orElseThrow(() -> new NoSuchElementException("User not found: " + actorUserId));
+
+    Comment comment = commentRepository.findById(commentId)
+        .orElseThrow(() -> new NoSuchElementException("Comment not found: " + commentId));
+
+    String content = String.format("[%s]님이 나의 리뷰에 댓글을 남겼습니다.", actorUser.getNickname());
+
+    Notification notification = Notification.builder()
+        .user(targetUser)
+        .review(review)
+        .actorUser(actorUser)
+        .comment(comment)
+        .content(content)
+        .confirmed(false)
+        .build();
+
+    repository.save(notification);
+  }
+
+  @Transactional
+  public void createPopularReviewNotification(UUID reviewId, UUID targetUserId, Period period, Long rank) {
+    Review review = reviewRepository.findById(reviewId)
+        .orElseThrow(() -> new NoSuchElementException("Review not found: " + reviewId));
+    
+    User targetUser = userRepository.findById(targetUserId)
+        .orElseThrow(() -> new NoSuchElementException("User not found: " + targetUserId));
+
+    String periodName = switch (period) {
+      case DAILY -> "일간";
+      case WEEKLY -> "주간";
+      case MONTHLY -> "월간";
+      case ALL_TIME -> "전체기간";
+    };
+
+    String content = String.format("내가 작성한 리뷰가 %s 인기 리뷰 %d위에 선정되었습니다!", periodName, rank);
+
+    Notification notification = Notification.builder()
+        .user(targetUser)
+        .review(review)
+        .content(content)
+        .confirmed(false)
+        .build();
+
+    repository.save(notification);
+  }
 }
