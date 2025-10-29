@@ -73,11 +73,11 @@ public class UserService {
     }
 
     @Transactional
-    public UUID login(UserLoginRequest request) {
+    public UserDto login(UserLoginRequest request) {
         User user = userRepository.findByEmail(request.email()).orElseThrow(UserNotFoundException::new);
         if (!user.getPassword().equals(request.password())) {
             throw InvalidCredentialsException.wrongPassword();
         }
-        return user.getId();
+        return userMapper.toDto(user);
     }
 }

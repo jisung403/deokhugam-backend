@@ -26,12 +26,12 @@ public class UserController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<Void> login(@Valid @RequestBody UserLoginRequest request) {
-        UUID userId = userService.login(request);
+    public ResponseEntity<UserDto> login(@Valid @RequestBody UserLoginRequest request) {
+        UserDto user = userService.login(request);
 
         return ResponseEntity.status(HttpStatus.OK)
-                .header("Deokhugam-Request-User-ID", userId.toString())
-                .build();
+                .header("Deokhugam-Request-User-ID", user.id().toString())
+                .body(user);
     }
 
     @GetMapping("/{userId}")
