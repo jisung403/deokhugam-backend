@@ -70,7 +70,7 @@ public class NaverBookClientImpl implements NaverBookClient {
                         .bodyToMono(byte[].class)
                         .block();
             } catch (Exception ignored) {
-                thumbnailImage = null;
+
             }
         }
 
