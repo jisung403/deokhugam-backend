@@ -81,7 +81,7 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
       @Param("cId") UUID id,
       Pageable pageable);
 
-  // ====== 커서 이후 페이지(오름차순) ======
+  // ===== 커서 이후 페이지(오름차순) =====
   @Query("""
     select n
     from Notification n
