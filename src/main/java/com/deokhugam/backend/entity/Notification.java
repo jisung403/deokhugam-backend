@@ -39,8 +39,7 @@ public class Notification extends BaseUpdatableEntity {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Comment comment;
 
-    @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
     @Column(nullable = false)

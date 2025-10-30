@@ -4,7 +4,6 @@ import com.deokhugam.backend.dto.book.BookUpdateRequest;
 import com.deokhugam.backend.entity.base.BaseSoftDeletableEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -27,8 +26,7 @@ public class Book extends BaseSoftDeletableEntity {
     @Column(nullable = false)
     private String author;
 
-    @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
     @Column(nullable = false)
