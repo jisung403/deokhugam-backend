@@ -3,13 +3,16 @@ package com.deokhugam.backend.controller;
 import com.deokhugam.backend.dto.book.BookCreateRequest;
 import com.deokhugam.backend.dto.book.BookDto;
 import com.deokhugam.backend.dto.book.BookUpdateRequest;
+import com.deokhugam.backend.dto.cursor.CursorPageResponseBookDto;
 import com.deokhugam.backend.service.BookService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import jakarta.validation.Valid;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -58,6 +61,22 @@ public class BookController { // 도서 관련 HTTP 요청을 처리하는 컨�
     public ResponseEntity<Void> hardDelete(@PathVariable UUID bookId) { // 경로 변수로 도서 ID를 전달받는 메서드
         bookService.hardDelete(bookId); // 서비스에 물리 삭제를 위임
         return ResponseEntity.noContent().build(); // 204 No Content를 반환
+    }
+
+    // 도서 목록 조회
+    @GetMapping // GET /api/books
+    public ResponseEntity<CursorPageResponseBookDto> list( // 도서 목록 조회 핸들러
+                                                           @RequestParam(required = false) String keyword, // 키워드 쿼리 파라미터
+                                                           @RequestParam(required = false, defaultValue = "title") String orderBy, // 정렬 기준
+                                                           @RequestParam(required = false, defaultValue = "DESC") Sort.Direction direction, // 정렬 방향
+                                                           @RequestParam(required = false) String cursor, // 커서(UUID 문자열)
+                                                           @RequestParam(required = false) Instant after, // 보조 커서(createdAt)
+                                                           @RequestParam(required = false, defaultValue = "50") Integer limit // 페이지 크기
+    ) {
+        CursorPageResponseBookDto page = bookService.list( // 서비스 호출로 페이지 데이터 획득
+                keyword, orderBy, direction, cursor, after, limit // 전달값 그대로 위임
+        ); // 결과 수신
+        return ResponseEntity.ok(page); // 200 OK로 페이지 응답 반환
     }
 
 
