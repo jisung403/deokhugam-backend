@@ -91,6 +91,14 @@ public class BookController { // 도서 관련 HTTP 요청을 처리하는 컨�
         return ResponseEntity.ok(dto); // 200 OK 응답
     }
 
+    @PostMapping(path = "/isbn/ocr", consumes = {"multipart/form-data"}) // 멀티파트 수신 선언
+    public ResponseEntity<String> recognizeIsbn( // OCR 기반 ISBN 인식 핸들러
+                                                 @RequestPart("image") MultipartFile image // form-data key=image 로 파일 수신
+    ) {
+        String isbn = bookService.recognizeIsbnFromImage(image); // 서비스 호출
+        return ResponseEntity.ok(isbn); // 성공 시 문자열 그대로 200 OK
+    }
+
 
 
 }
