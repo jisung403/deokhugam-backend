@@ -3,6 +3,7 @@ package com.deokhugam.backend.controller;
 import com.deokhugam.backend.dto.book.BookCreateRequest;
 import com.deokhugam.backend.dto.book.BookDto;
 import com.deokhugam.backend.dto.book.BookUpdateRequest;
+import com.deokhugam.backend.dto.book.NaverBookDto;
 import com.deokhugam.backend.dto.cursor.CursorPageResponseBookDto;
 import com.deokhugam.backend.service.BookService;
 import lombok.RequiredArgsConstructor;
@@ -77,6 +78,17 @@ public class BookController { // 도서 관련 HTTP 요청을 처리하는 컨�
                 keyword, orderBy, direction, cursor, after, limit // 전달값 그대로 위임
         ); // 결과 수신
         return ResponseEntity.ok(page); // 200 OK로 페이지 응답 반환
+    }
+
+    @GetMapping("/info") // GET /api/books/info
+    public ResponseEntity<NaverBookDto> getInfoByIsbn( // ISBN 조회 핸들러
+                                                       @RequestParam("isbn") String isbn // 쿼리 파라미터로 ISBN 수신
+    ) {
+        if (isbn == null || isbn.trim().isEmpty()) { // 빈값 검증
+            throw new IllegalArgumentException("isbn 파라미터는 필수입니다."); // 400 매핑 권장
+        }
+        NaverBookDto dto = bookService.getByIsbn(isbn); // 서비스 호출
+        return ResponseEntity.ok(dto); // 200 OK 응답
     }
 
 
