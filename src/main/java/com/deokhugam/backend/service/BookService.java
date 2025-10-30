@@ -3,25 +3,30 @@ package com.deokhugam.backend.service;
 import com.deokhugam.backend.dto.book.BookCreateRequest;
 import com.deokhugam.backend.dto.book.BookDto;
 import com.deokhugam.backend.dto.book.BookUpdateRequest;
+import com.deokhugam.backend.dto.cursor.CursorPageResponseBookDto;
 import com.deokhugam.backend.entity.Book;
 import com.deokhugam.backend.mapper.BookMapper;
 import com.deokhugam.backend.repository.BookRepository;
+import com.deokhugam.backend.repository.query.BookQueryRepository;
 import com.deokhugam.backend.storage.StoragePort;
 import com.deokhugam.backend.support.IsbnUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RequiredArgsConstructor
-@Service // 스프링 빈으로 등록하기 위한 서비스 애노테이션
-public class BookService { // 도서 도메인의 비즈니스 로직을 담당하는 서비스 클래스 선언
-    private final BookRepository bookRepository; // 도서 리포지토리 의존성 필드 선언
-    private final StoragePort storagePort; // 스토리지 포트 의존성 필드 선언
+@Service
+public class BookService {
+    private final BookRepository bookRepository;
+    private final StoragePort storagePort;
     private final BookMapper bookMapper;
+    private final BookQueryRepository bookQueryRepository;
 
     // 도서 등록
     @Transactional // 데이터 정합성을 보장하기 위한 트랜잭션 경계 선언
@@ -86,6 +91,26 @@ public class BookService { // 도서 도메인의 비즈니스 로직을 담당�
         } catch (DataIntegrityViolationException e) { // 외래키 제약 등으로 삭제가 거부된 경우
             throw new IllegalStateException("연관 데이터(리뷰/댓글/좋아요 등)가 있어 물리 삭제할 수 없습니다.", e); // 의미있는 메시지로 감싸서 재던짐
         }
+    }
+
+    public CursorPageResponseBookDto list( // 도서 목록 조회 비즈니스 메서드
+                                           String keyword, // 검색어
+                                           String orderBy, // 정렬 기준
+                                           Sort.Direction direction, // 정렬 방향
+                                           String cursor, // 커서 문자열(UUID)
+                                           Instant after, // 보조 커서
+                                           Integer limit // 페이지 크기
+    ) {
+        UUID cursorId = (cursor == null || cursor.isBlank()) ? null : UUID.fromString(cursor); // 커서 문자열을 UUID로 변환
+        int size = (limit == null) ? 50 : limit; // 기본 페이지 크기를 50으로 설정
+        return bookQueryRepository.findByKeywordWithCursor( // 레포지토리에 위임
+                keyword, // 검색어 전달
+                orderBy, // 정렬 키 전달
+                direction, // 정렬 방향 전달
+                cursorId, // 변환된 커서 UUID 전달
+                after, // 보조 커서 전달
+                size // 페이지 크기 전달
+        );
     }
 
 
