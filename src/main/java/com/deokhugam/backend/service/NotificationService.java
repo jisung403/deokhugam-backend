@@ -64,7 +64,7 @@ public class NotificationService {
       f.setAccessible(true);
       f.set(n, confirmedAt);
     } catch (Exception e) {
-        throw new RuntimeException(e);
+      throw new RuntimeException(e);
     }
   }
 
@@ -97,16 +97,22 @@ public class NotificationService {
     }
 
     if (cursorCreatedAt != null && cursorId != null) {
+      // 커서가 있으면 커서 기반
       if (direction == Sort.Direction.ASC) {
         rows = repository.findAfterCursorAsc(userId, cursorCreatedAt, cursorId, pageable);
       } else {
         rows = repository.findAfterCursorDesc(userId, cursorCreatedAt, cursorId, pageable);
       }
     } else {
+      // 커서가 없으면 첫 페이지. after가 null인지에 따라 쿼리 분리
       if (direction == Sort.Direction.ASC) {
-        rows = repository.findFirstPageAsc(userId, after, pageable);
+        rows = (after == null)
+            ? repository.findFirstPageAscNoAfter(userId, pageable)
+            : repository.findFirstPageAscWithAfter(userId, after, pageable);
       } else {
-        rows = repository.findFirstPageDesc(userId, after, pageable);
+        rows = (after == null)
+            ? repository.findFirstPageDescNoAfter(userId, pageable)
+            : repository.findFirstPageDescWithAfter(userId, after, pageable);
       }
     }
 
@@ -138,16 +144,16 @@ public class NotificationService {
   public void createLikeNotification(UUID reviewId, UUID actorUserId, UUID targetUserId) {
     Review review = reviewRepository.findById(reviewId)
         .orElseThrow(() -> new NoSuchElementException("Review not found: " + reviewId));
-    
+
     UUID actualTargetUserId = (targetUserId != null) ? targetUserId : review.getUser().getId();
-    
+
     if (actorUserId.equals(actualTargetUserId)) {
       return;
     }
-    
+
     User targetUser = userRepository.findById(actualTargetUserId)
         .orElseThrow(() -> new NoSuchElementException("User not found: " + actualTargetUserId));
-    
+
     User actorUser = userRepository.findById(actorUserId)
         .orElseThrow(() -> new NoSuchElementException("User not found: " + actorUserId));
 
@@ -172,10 +178,10 @@ public class NotificationService {
 
     Review review = reviewRepository.findById(reviewId)
         .orElseThrow(() -> new NoSuchElementException("Review not found: " + reviewId));
-    
+
     User targetUser = userRepository.findById(targetUserId)
         .orElseThrow(() -> new NoSuchElementException("User not found: " + targetUserId));
-    
+
     User actorUser = userRepository.findById(actorUserId)
         .orElseThrow(() -> new NoSuchElementException("User not found: " + actorUserId));
 
@@ -200,7 +206,7 @@ public class NotificationService {
   public void createPopularReviewNotification(UUID reviewId, UUID targetUserId, Period period, Long rank) {
     Review review = reviewRepository.findById(reviewId)
         .orElseThrow(() -> new NoSuchElementException("Review not found: " + reviewId));
-    
+
     User targetUser = userRepository.findById(targetUserId)
         .orElseThrow(() -> new NoSuchElementException("User not found: " + targetUserId));
 
