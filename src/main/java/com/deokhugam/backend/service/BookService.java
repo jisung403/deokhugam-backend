@@ -3,8 +3,10 @@ package com.deokhugam.backend.service;
 import com.deokhugam.backend.dto.book.BookCreateRequest;
 import com.deokhugam.backend.dto.book.BookDto;
 import com.deokhugam.backend.dto.book.BookUpdateRequest;
+import com.deokhugam.backend.dto.book.NaverBookDto;
 import com.deokhugam.backend.dto.cursor.CursorPageResponseBookDto;
 import com.deokhugam.backend.entity.Book;
+import com.deokhugam.backend.integration.naver.NaverBookClient;
 import com.deokhugam.backend.mapper.BookMapper;
 import com.deokhugam.backend.repository.BookRepository;
 import com.deokhugam.backend.repository.query.BookQueryRepository;
@@ -27,6 +29,7 @@ public class BookService {
     private final StoragePort storagePort;
     private final BookMapper bookMapper;
     private final BookQueryRepository bookQueryRepository;
+    private final NaverBookClient naverBookClient; // 네이버 클라이언트 의존성
 
     // 도서 등록
     @Transactional // 데이터 정합성을 보장하기 위한 트랜잭션 경계 선언
@@ -111,6 +114,10 @@ public class BookService {
                 after, // 보조 커서 전달
                 size // 페이지 크기 전달
         );
+    }
+
+    public NaverBookDto getByIsbn(String isbn) { // ISBN으로 도서 조회
+        return naverBookClient.findByIsbn(isbn); // 네이버 클라이언트에 위임
     }
 
 
