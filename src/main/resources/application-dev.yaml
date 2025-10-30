@@ -28,6 +28,11 @@ app:
       client-id: ${NAVER_CLIENT_ID:}                    # 환경변수 또는 Run 설정에서 주입
       client-secret: ${NAVER_CLIENT_SECRET:}            # 환경변수 또는 Run 설정에서 주입
       download-thumbnail: true                          # 썸네일 바이트 다운로드 여부(선택)
+    ocr:
+      base-url: https://api.ocr.space        # OCR.space API 베이스 URL
+      api-key: ${OCR_SPACE_API_KEY:}         # 환경변수/Run 설정에서 주입
+      ocr-engine: 2                          # 1 또는 2 (OCR 엔진 버전)
+      language: kor                          # kor/eng 등 (혼합 가능: "kor,eng")
 
 logging:
   level:
