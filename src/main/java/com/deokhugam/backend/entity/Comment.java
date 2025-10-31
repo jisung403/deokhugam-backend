@@ -29,8 +29,7 @@ public class Comment extends BaseSoftDeletableEntity {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private User user;
 
-    @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
     public void update(CommentUpdateRequest request) {
