@@ -41,7 +41,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     LEFT JOIN r.user u
     LEFT JOIN r.book b
     WHERE r.deletedAt IS NULL
-    AND (:bookId IS NULL OR r.book.id = CAST(:bookId AS uuid))
+    AND (:bookId IS NULL OR r.book.id = :bookId)
     AND (
         :keyword IS NULL OR :keyword = '' OR
         LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
@@ -52,10 +52,10 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
         :ratingCursor IS NULL OR :createdAtCursor IS NULL OR
         (coalesce(:isAsc, true) = true AND
                         (r.rating > :ratingCursor OR
-                        (r.rating = :ratingCursor AND r.createdAt < CAST(:createdAtCursor AS timestamp)))) OR
-                    (coalesce(:isAsc, false) = false AND
+                        (r.rating = :ratingCursor AND r.createdAt < :createdAtCursor))) OR
+        (coalesce(:isAsc, false) = false AND
                         (r.rating < :ratingCursor OR
-                        (r.rating = :ratingCursor AND r.createdAt < CAST(:createdAtCursor AS timestamp))))
+                        (r.rating = :ratingCursor AND r.createdAt < :createdAtCursor)))
                 )
     ORDER BY 
         CASE WHEN coalesce(:isAsc, true) THEN r.rating END ASC,
@@ -77,7 +77,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     LEFT JOIN r.user u
     LEFT JOIN r.book b
     WHERE r.deletedAt IS NULL
-    AND (:bookId IS NULL OR r.book.id = CAST(:bookId AS uuid))
+    AND (:bookId IS NULL OR r.book.id = :bookId)
     AND (
         :keyword IS NULL OR :keyword = '' OR
         LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
@@ -85,9 +85,11 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
         LOWER(b.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
     )
     AND (
-        :cursor IS NULL OR
-        (coalesce(:isAsc, true) = true AND r.createdAt > CAST(:cursor AS timestamp)) OR
-        (coalesce(:isAsc, false) = false AND r.createdAt < CAST(:cursor AS timestamp))
+        :cursor IS NOT NULL AND (
+            (coalesce(:isAsc, true) = true AND r.createdAt > :cursor) OR
+            (coalesce(:isAsc, false) = false AND r.createdAt < :cursor)
+        )
+        OR :cursor IS NULL
     )
     ORDER BY 
         CASE WHEN coalesce(:isAsc, true) THEN r.createdAt END ASC,
@@ -107,7 +109,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     LEFT JOIN r.user u
     LEFT JOIN r.book b
     WHERE r.deletedAt IS NULL
-    AND (:bookId IS NULL OR r.book.id = CAST(:bookId AS uuid))
+    AND (:bookId IS NULL OR r.book.id = :bookId)
     AND (
         LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
         LOWER(r.content) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
