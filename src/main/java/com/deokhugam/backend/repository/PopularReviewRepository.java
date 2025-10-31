@@ -21,8 +21,10 @@ public interface PopularReviewRepository extends JpaRepository<PopularReview, UU
     LEFT JOIN FETCH r.book
     WHERE pr.period = :period
     AND (
-        :cursorScore IS NULL OR :cursorCreatedAt IS NULL OR
-        (pr.score < :cursorScore OR (pr.score = :cursorScore AND r.createdAt < :cursorCreatedAt))
+        (:cursorScore IS NOT NULL AND :cursorCreatedAt IS NOT NULL AND 
+            (pr.score < :cursorScore OR (pr.score = :cursorScore AND r.createdAt < :cursorCreatedAt))
+        )
+        OR (:cursorScore IS NULL OR :cursorCreatedAt IS NULL)
     )
     ORDER BY pr.score DESC, r.createdAt DESC
     """)
