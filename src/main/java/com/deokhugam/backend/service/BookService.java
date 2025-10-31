@@ -13,7 +13,7 @@ import com.deokhugam.backend.integration.ocr.OcrClient;
 import com.deokhugam.backend.mapper.BookMapper;
 import com.deokhugam.backend.repository.BookRepository;
 import com.deokhugam.backend.repository.query.BookQueryRepository;
-import com.deokhugam.backend.storage.StoragePort;
+import com.deokhugam.backend.storage.FileStorage;
 import com.deokhugam.backend.support.IsbnUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 @Service
 public class BookService {
     private final BookRepository bookRepository;
-    private final StoragePort storagePort;
+    private final FileStorage fileStorage;
     private final BookMapper bookMapper;
     private final BookQueryRepository bookQueryRepository;
     private final NaverBookClient naverBookClient; // 네이버 클라이언트 의존성
@@ -51,8 +51,11 @@ public class BookService {
         }
 
         String thumbnailUrl = null; // 업로드된 썸네일 URL을 보관할 변수를 null로 초기화
+            System.out.println("[CREATE] thumbnail null? " + (thumbnailImage == null) + ", empty? " + (thumbnailImage != null && thumbnailImage.isEmpty()));
         if (thumbnailImage != null && !thumbnailImage.isEmpty()) { // 파일이 전달되었고 내용이 비어있지 않다면
-            thumbnailUrl = storagePort.uploadImage(thumbnailImage, "books"); // 스토리지에 업로드하고 공개 URL을 받아 변수에 저장
+            String savedName = fileStorage.saveAttachFile(thumbnailImage); // 저장된 파일명
+            System.out.println("[CREATE] savedName=" + savedName);
+            thumbnailUrl = fileStorage.getAttachFileUrl(savedName);        // 접근 가능한 URL 생성
         }
 
         Book entity = bookMapper.toEntity(request, thumbnailUrl); // 요청 DTO와 썸네일 URL을 이용해 엔티티를 생성
@@ -76,9 +79,26 @@ public class BookService {
 
         book.update(request); // 제목/저자/소개/출판사/출간일만 변경(엔티티 도메인 로직 사용)
 
-        if (thumbnailImage != null && !thumbnailImage.isEmpty()) { // 썸네일 파일이 전달되었고 비어있지 않다면
-            String newUrl = storagePort.uploadImage(thumbnailImage, "books"); // 스토리지에 업로드 후 공개 URL 획득
-            book.updateThumbnailUrl(newUrl); // 엔티티에 새 썸네일 URL 반영
+        // 파일이 오면 교체
+        if (thumbnailImage != null && !thumbnailImage.isEmpty()) {
+            // (선택) 기존 로컬 파일 정리 – 기존 URL이 /attachments/ 형태면 파일명 뽑아 삭제
+            String oldUrl = book.getThumbnailUrl();
+            if (oldUrl != null && oldUrl.contains("/attachments/")) {
+                String oldName = oldUrl.substring(oldUrl.lastIndexOf('/') + 1);
+                fileStorage.deleteAttachmentBySavedName(oldName);
+            }
+
+            String savedName = fileStorage.saveAttachFile(thumbnailImage);
+            String newUrl = fileStorage.getAttachFileUrl(savedName);
+
+            // 엔티티에 최종 URL 반영 (세터나 도메인 메서드가 있으면 그걸 사용)
+            try {
+                var f = Book.class.getDeclaredField("thumbnailUrl");
+                f.setAccessible(true);
+                f.set(book, newUrl);
+            } catch (Exception e) {
+                throw new IllegalStateException("썸네일 URL 갱신 실패", e);
+            }
         }
 
         // JPA 더티체킹으로 변경사항 자동 플러시 → 별도 save 호출 불필요
@@ -99,9 +119,17 @@ public class BookService {
         Book book = bookRepository.findById(bookId) // ID로 도서를 조회(논리삭제 포함)
                 .orElseThrow(() -> new IllegalStateException("존재하지 않는 도서입니다.")); // 없으면 예외 발생
 
+
         try { // FK 제약 위반 등 삭제 실패 상황을 포착하기 위한 블록 시작
             bookRepository.delete(book); // JPA를 통해 엔티티를 물리 삭제 요청
             bookRepository.flush(); // 즉시 플러시하여 DB 레벨 제약 위반을 여기서 감지
+
+            // (선택) dev 로컬 파일 정리
+            String url = book.getThumbnailUrl();
+            if (url != null && url.contains("/attachments/")) {
+                String name = url.substring(url.lastIndexOf('/') + 1);
+                fileStorage.deleteAttachmentBySavedName(name);
+            }
         } catch (DataIntegrityViolationException e) { // 외래키 제약 등으로 삭제가 거부된 경우
             throw new IllegalStateException("연관 데이터(리뷰/댓글/좋아요 등)가 있어 물리 삭제할 수 없습니다.", e); // 의미있는 메시지로 감싸서 재던짐
         }
