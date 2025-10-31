@@ -3,8 +3,13 @@ package com.deokhugam.backend.service;
 import com.deokhugam.backend.dto.book.BookCreateRequest;
 import com.deokhugam.backend.dto.book.BookDto;
 import com.deokhugam.backend.dto.book.BookUpdateRequest;
+import com.deokhugam.backend.dto.book.NaverBookDto;
 import com.deokhugam.backend.dto.cursor.CursorPageResponseBookDto;
 import com.deokhugam.backend.entity.Book;
+import com.deokhugam.backend.exception.book.BookErrorCode;
+import com.deokhugam.backend.exception.book.BookException;
+import com.deokhugam.backend.integration.naver.NaverBookClient;
+import com.deokhugam.backend.integration.ocr.OcrClient;
 import com.deokhugam.backend.mapper.BookMapper;
 import com.deokhugam.backend.repository.BookRepository;
 import com.deokhugam.backend.repository.query.BookQueryRepository;
@@ -19,6 +24,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @RequiredArgsConstructor
 @Service
@@ -27,6 +34,13 @@ public class BookService {
     private final StoragePort storagePort;
     private final BookMapper bookMapper;
     private final BookQueryRepository bookQueryRepository;
+    private final NaverBookClient naverBookClient; // 네이버 클라이언트 의존성
+    private final OcrClient ocrClient; // OCR 호출 포트 의존성 보관
+
+    // ISBN-13: 13자리 숫자(하이픈 옵션), ISBN-10도 보조적으로 지원
+    private static final Pattern ISBN13 = Pattern.compile("\\b97[89][-\\s]?\\d{1,5}[-\\s]?\\d{1,7}[-\\s]?\\d{1,7}[-\\s]?\\d\\b"); // ISBN-13 정규식
+    private static final Pattern ISBN10 = Pattern.compile("\\b\\d{1,5}[-\\s]?\\d{1,7}[-\\s]?\\d{1,7}[-\\s]?[\\dXx]\\b"); // ISBN-10 정규식
+
 
     // 도서 등록
     @Transactional // 데이터 정합성을 보장하기 위한 트랜잭션 경계 선언
@@ -113,5 +127,37 @@ public class BookService {
         );
     }
 
+    // ISBN으로 도서 조회 API
+    public NaverBookDto getByIsbn(String isbn) { // ISBN으로 도서 조회
+        return naverBookClient.findByIsbn(isbn); // 네이버 클라이언트에 위임
+    }
+
+    // OCR 기반 ISBN 인식 API
+    public String recognizeIsbnFromImage(MultipartFile image) { // OCR→ISBN 추출 서비스 메서드
+        if (image == null || image.isEmpty()) { // 파일 검증
+            throw new BookException(BookErrorCode.OCR_RECOGNITION_FAILED); // 빈 파일도 동일 에러로 처리(프론트 일관성)
+        }
+        String text = ocrClient.recognizeText(image); // OCR 호출로 전체 텍스트 획득
+
+        String isbn = findFirst(text, ISBN13); // ISBN-13 우선 탐색
+        if (isbn == null) { // 없으면
+            isbn = findFirst(text, ISBN10); // ISBN-10 보조 탐색
+        }
+        if (isbn == null) { // 둘 다 없으면
+            throw new BookException(BookErrorCode.OCR_RECOGNITION_FAILED); // 스펙대로 400 응답 유도
+        }
+
+        String normalized = IsbnUtils.normalizeOrNull(isbn); // 하이픈/공백 제거 등 정규화
+        if (normalized == null) { // 정규화 실패 시
+            throw new BookException(BookErrorCode.OCR_RECOGNITION_FAILED); // 동일 코드로 처리
+        }
+        return normalized; // 성공 시 정규화된 ISBN 반환
+    }
+
+    private String findFirst(String text, Pattern pattern) { // 정규식 첫 매칭 반환 헬퍼
+        if (text == null || text.isBlank()) return null; // 텍스트 없으면 null
+        Matcher m = pattern.matcher(text); // 매처 생성
+        return m.find() ? m.group() : null; // 매칭 성공 시 해당 문자열, 아니면 null
+    }
 
 }

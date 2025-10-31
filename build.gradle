@@ -63,6 +63,11 @@ dependencies {
 
 	// .env load용
 	implementation "me.paulschwarz:spring-dotenv:4.0.0"
+
+	// ★ WebClient / Mono 사용을 위한 리액티브 WebFlux 추가
+	implementation 'org.springframework.boot:spring-boot-starter-webflux'
+
+
 }
 
 tasks.named('test') {

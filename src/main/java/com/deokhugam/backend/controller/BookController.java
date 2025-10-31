@@ -3,6 +3,7 @@ package com.deokhugam.backend.controller;
 import com.deokhugam.backend.dto.book.BookCreateRequest;
 import com.deokhugam.backend.dto.book.BookDto;
 import com.deokhugam.backend.dto.book.BookUpdateRequest;
+import com.deokhugam.backend.dto.book.NaverBookDto;
 import com.deokhugam.backend.dto.cursor.CursorPageResponseBookDto;
 import com.deokhugam.backend.service.BookService;
 import lombok.RequiredArgsConstructor;
@@ -77,6 +78,25 @@ public class BookController { // 도서 관련 HTTP 요청을 처리하는 컨�
                 keyword, orderBy, direction, cursor, after, limit // 전달값 그대로 위임
         ); // 결과 수신
         return ResponseEntity.ok(page); // 200 OK로 페이지 응답 반환
+    }
+
+    @GetMapping("/info") // GET /api/books/info
+    public ResponseEntity<NaverBookDto> getInfoByIsbn( // ISBN 조회 핸들러
+                                                       @RequestParam("isbn") String isbn // 쿼리 파라미터로 ISBN 수신
+    ) {
+        if (isbn == null || isbn.trim().isEmpty()) { // 빈값 검증
+            throw new IllegalArgumentException("isbn 파라미터는 필수입니다."); // 400 매핑 권장
+        }
+        NaverBookDto dto = bookService.getByIsbn(isbn); // 서비스 호출
+        return ResponseEntity.ok(dto); // 200 OK 응답
+    }
+
+    @PostMapping(path = "/isbn/ocr", consumes = {"multipart/form-data"}) // 멀티파트 수신 선언
+    public ResponseEntity<String> recognizeIsbn( // OCR 기반 ISBN 인식 핸들러
+                                                 @RequestPart("image") MultipartFile image // form-data key=image 로 파일 수신
+    ) {
+        String isbn = bookService.recognizeIsbnFromImage(image); // 서비스 호출
+        return ResponseEntity.ok(isbn); // 성공 시 문자열 그대로 200 OK
     }
 
 
