@@ -219,6 +219,14 @@ public class NotificationService {
 
     String content = String.format("내가 작성한 리뷰가 %s 인기 리뷰 %d위에 선정되었습니다!", periodName, rank);
 
+    // 중복 알림 방지
+    String contentPattern = "%" + periodName + " 인기 리뷰%";
+    boolean alreadyExists = repository.existsPopularReviewNotification(targetUserId, reviewId, contentPattern);
+    
+    if (alreadyExists) {
+      return; // 이미 알림이 존재하면 생성하지 않음
+    }
+
     Notification notification = Notification.builder()
         .user(targetUser)
         .review(review)

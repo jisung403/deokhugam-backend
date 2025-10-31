@@ -93,4 +93,18 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
       @Param("cAt") Instant createdAt,
       @Param("cId") UUID id,
       Pageable pageable);
+
+  // 인기 리뷰 탑 10
+  @Query("""
+    SELECT COUNT(n) > 0 
+    FROM Notification n 
+    WHERE n.user.id = :userId 
+    AND n.review.id = :reviewId 
+    AND n.content LIKE :contentPattern
+    """)
+  boolean existsPopularReviewNotification(
+      @Param("userId") UUID userId,
+      @Param("reviewId") UUID reviewId,
+      @Param("contentPattern") String contentPattern
+  );
 }

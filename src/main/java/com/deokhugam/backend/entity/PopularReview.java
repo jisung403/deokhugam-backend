@@ -1,6 +1,7 @@
 package com.deokhugam.backend.entity;
 
 import com.deokhugam.backend.entity.base.BaseEntity;
+import com.deokhugam.backend.listener.PopularReviewEntityListener;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 @Getter
 @Entity
 @Table(name = "popular_reviews")
+@EntityListeners(PopularReviewEntityListener.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
 public class PopularReview extends BaseEntity {
