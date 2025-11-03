@@ -43,10 +43,17 @@ public class UserController {
     }
 
     @PatchMapping("/{userId}")
-    public ResponseEntity<UserDto> update(@PathVariable UUID userId,
-                                          @Valid @RequestBody UserUpdateRequest request) {
+    public ResponseEntity<UserDto> update(
+            @PathVariable UUID userId,
+            @RequestBody String nicknameRaw
+    ) {
+        // JSON 문자열로 올 경우 따옴표 제거
+        String nickname = nicknameRaw.replace("\"", "").trim();
+
+        UserUpdateRequest request = new UserUpdateRequest(nickname);
         UserDto user = userService.update(userId, request);
-        return ResponseEntity.status(HttpStatus.OK).body(user);
+
+        return ResponseEntity.ok(user);
     }
 
     @DeleteMapping("/{userId}")
