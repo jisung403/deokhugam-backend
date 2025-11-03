@@ -15,18 +15,14 @@ server:
 spring:
   application:
     name: deokhugam
-  profiles:
-    active: prod
 
   config:
     # .env(.env, 환경변수)에서 비밀값 로드 (있으면 자동)
     import: optional:dotenv:.
-    activate:
-      on-profile: prod
 
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://${DB_HOST:${RDS_ENDPOINT}}:${DB_PORT:5432}/${DB_NAME:postgres}
+    url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
