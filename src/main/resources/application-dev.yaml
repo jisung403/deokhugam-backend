@@ -4,10 +4,11 @@ spring:
       on-profile: dev
 
   datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://localhost:5432/deokhugam
-    username: postgres
-    password: 1234
+
 
   sql:
     init:
@@ -23,23 +24,4 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect  # ✅ 명시적으로 dialect 지정 (안정성 ↑)
 app:
   file:
-    upload-dir: ${APP_UPLOAD_DIR:${user.home}/deokhugam/uploads}   # 고정 경로 (윈도우/맥/리눅스 모두 동작)
-  web:
-    public-base-path: /sb/deokhugam
-  external:
-    naver:
-      base-url: https://openapi.naver.com/v1/search     # 네이버 검색 API 베이스
-      client-id: ${NAVER_CLIENT_ID:}                    # 환경변수 또는 Run 설정에서 주입
-      client-secret: ${NAVER_CLIENT_SECRET:}            # 환경변수 또는 Run 설정에서 주입
-      download-thumbnail: true                          # 썸네일 바이트 다운로드 여부(선택)
-    ocr:
-      base-url: https://api.ocr.space        # OCR.space API 베이스 URL
-      api-key: ${OCR_SPACE_API_KEY:}         # 환경변수/Run 설정에서 주입
-      ocr-engine: 2                          # 1 또는 2 (OCR 엔진 버전)
-      language: kor                          # kor/eng 등 (혼합 가능: "kor,eng")
-
-logging:
-  level:
-    org.springframework.web: INFO
-    org.hibernate.SQL: DEBUG
-    org.hibernate.type.descriptor.sql.BasicBinder: TRACE  # ✅ 바인딩값까지 보고 싶을 때
+    upload-dir:...
