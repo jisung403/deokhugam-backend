@@ -1,5 +1,7 @@
 package com.deokhugam.backend.service;
 
+import com.deokhugam.backend.dto.cursor.CursorPageResponsePowerUserDto;
+import com.deokhugam.backend.dto.dashboard.PowerUserQuery;
 import com.deokhugam.backend.dto.user.UserDto;
 import com.deokhugam.backend.dto.user.UserLoginRequest;
 import com.deokhugam.backend.dto.user.UserRegisterRequest;
@@ -10,6 +12,7 @@ import com.deokhugam.backend.exception.user.UserAlreadyExistsException;
 import com.deokhugam.backend.exception.user.UserNotFoundException;
 import com.deokhugam.backend.mapper.UserMapper;
 import com.deokhugam.backend.repository.UserRepository;
+import com.deokhugam.backend.repository.query.PowerUserQueryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +23,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class UserService {
     private final UserRepository userRepository;
+    private final PowerUserQueryRepository powerUserQueryRepository;
     private final UserMapper userMapper;
 
     @Transactional
@@ -46,6 +50,11 @@ public class UserService {
         }
 
         return userMapper.toDto(user);
+    }
+
+    @Transactional(readOnly = true)
+    public CursorPageResponsePowerUserDto findByPowerUser(PowerUserQuery query) {
+         return powerUserQueryRepository.findByPowerUserIdWithCursor(query);
     }
 
     @Transactional

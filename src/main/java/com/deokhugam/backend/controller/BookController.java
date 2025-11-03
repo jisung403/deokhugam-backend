@@ -5,13 +5,16 @@ import com.deokhugam.backend.dto.book.BookDto;
 import com.deokhugam.backend.dto.book.BookUpdateRequest;
 import com.deokhugam.backend.dto.book.NaverBookDto;
 import com.deokhugam.backend.dto.cursor.CursorPageResponseBookDto;
+import com.deokhugam.backend.dto.cursor.CursorPageResponsePopularBookDto;
+import com.deokhugam.backend.dto.dashboard.PopularBookQuery;
 import com.deokhugam.backend.service.BookService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import jakarta.validation.Valid;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -99,6 +102,9 @@ public class BookController { // 도서 관련 HTTP 요청을 처리하는 컨�
         return ResponseEntity.ok(isbn); // 성공 시 문자열 그대로 200 OK
     }
 
-
-
+    @GetMapping("/popular")
+    public ResponseEntity<CursorPageResponsePopularBookDto> findByPopularBook(PopularBookQuery query) {
+        var popularBook = bookService.findByPopularBook(query);
+        return ResponseEntity.status(HttpStatus.OK).body(popularBook);
+    }
 }

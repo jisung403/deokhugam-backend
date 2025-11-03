@@ -5,6 +5,8 @@ import com.deokhugam.backend.dto.book.BookDto;
 import com.deokhugam.backend.dto.book.BookUpdateRequest;
 import com.deokhugam.backend.dto.book.NaverBookDto;
 import com.deokhugam.backend.dto.cursor.CursorPageResponseBookDto;
+import com.deokhugam.backend.dto.cursor.CursorPageResponsePopularBookDto;
+import com.deokhugam.backend.dto.dashboard.PopularBookQuery;
 import com.deokhugam.backend.entity.Book;
 import com.deokhugam.backend.exception.book.BookErrorCode;
 import com.deokhugam.backend.exception.book.BookException;
@@ -13,6 +15,7 @@ import com.deokhugam.backend.integration.ocr.OcrClient;
 import com.deokhugam.backend.mapper.BookMapper;
 import com.deokhugam.backend.repository.BookRepository;
 import com.deokhugam.backend.repository.query.BookQueryRepository;
+import com.deokhugam.backend.repository.query.PopularBookQueryRepository;
 import com.deokhugam.backend.storage.FileStorage;
 import com.deokhugam.backend.support.IsbnUtils;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +37,7 @@ public class BookService {
     private final FileStorage fileStorage;
     private final BookMapper bookMapper;
     private final BookQueryRepository bookQueryRepository;
+    private final PopularBookQueryRepository popularBookQueryRepository;
     private final NaverBookClient naverBookClient; // 네이버 클라이언트 의존성
     private final OcrClient ocrClient; // OCR 호출 포트 의존성 보관
 
@@ -51,7 +55,7 @@ public class BookService {
         }
 
         String thumbnailUrl = null; // 업로드된 썸네일 URL을 보관할 변수를 null로 초기화
-            System.out.println("[CREATE] thumbnail null? " + (thumbnailImage == null) + ", empty? " + (thumbnailImage != null && thumbnailImage.isEmpty()));
+        System.out.println("[CREATE] thumbnail null? " + (thumbnailImage == null) + ", empty? " + (thumbnailImage != null && thumbnailImage.isEmpty()));
         if (thumbnailImage != null && !thumbnailImage.isEmpty()) { // 파일이 전달되었고 내용이 비어있지 않다면
             String savedName = fileStorage.saveAttachFile(thumbnailImage); // 저장된 파일명
             System.out.println("[CREATE] savedName=" + savedName);
@@ -69,6 +73,12 @@ public class BookService {
         Book book = bookRepository.findByIdAndDeletedAtIsNull(bookId) // 논리삭제 안 된 도서만 조회
                 .orElseThrow(() -> new IllegalStateException("존재하지 않거나 삭제된 도서입니다.")); // 없으면 예외 발생
         return bookMapper.toDto(book); // 엔티티를 DTO로 변환해 반환
+    }
+
+    // 인기 도서 목록 조회
+    @Transactional(readOnly = true)
+    public CursorPageResponsePopularBookDto findByPopularBook(PopularBookQuery query) {
+        return popularBookQueryRepository.findByPopularBookIdWithCursor(query);
     }
 
     // 도서 수정

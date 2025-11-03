@@ -1,5 +1,7 @@
 package com.deokhugam.backend.controller;
 
+import com.deokhugam.backend.dto.cursor.CursorPageResponsePowerUserDto;
+import com.deokhugam.backend.dto.dashboard.PowerUserQuery;
 import com.deokhugam.backend.dto.user.UserDto;
 import com.deokhugam.backend.dto.user.UserLoginRequest;
 import com.deokhugam.backend.dto.user.UserRegisterRequest;
@@ -55,5 +57,11 @@ public class UserController {
     @DeleteMapping("/{userId}/hard")
     public void hardDelete(@PathVariable UUID userId) {
         userService.hardDelete(userId);
+    }
+
+    @GetMapping("/power")
+    public ResponseEntity<CursorPageResponsePowerUserDto> findByPowerUser(PowerUserQuery query) {
+        var powerUSer = userService.findByPowerUser(query);
+        return ResponseEntity.status(HttpStatus.OK).body(powerUSer);
     }
 }
