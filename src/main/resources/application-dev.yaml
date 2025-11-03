@@ -4,23 +4,23 @@ spring:
       on-profile: dev
 
   datasource:
-    url: jdbc:h2:mem:deokhugam;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:5432/deokhugam
+    username: postgres
+    password: 1234
+
+  sql:
+    init:
+      mode: never   # ✅ schema.sql / data.sql 실행 방지
 
   jpa:
     hibernate:
-      ddl-auto: update     # 개발 편의를 위해 자동 반영
+      ddl-auto: update
     show-sql: true
     properties:
       hibernate:
         format_sql: true
-
-  h2:
-    console:
-      enabled: true
-      path: /h2-console   # http://localhost:8080/h2-console, JDBC: jdbc:h2:mem:deokhugam
+        dialect: org.hibernate.dialect.PostgreSQLDialect  # ✅ 명시적으로 dialect 지정 (안정성 ↑)
 app:
   file:
     upload-dir: ${APP_UPLOAD_DIR:${user.home}/deokhugam/uploads}   # 고정 경로 (윈도우/맥/리눅스 모두 동작)
@@ -40,6 +40,6 @@ app:
 
 logging:
   level:
-    org.springframework.web: DEBUG
-    org.hibernate.SQL: OFF
-    org.hibernate.orm.jdbc.bind: TRACE
+    org.springframework.web: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE  # ✅ 바인딩값까지 보고 싶을 때

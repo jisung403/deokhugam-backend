@@ -11,6 +11,7 @@ import com.deokhugam.backend.entity.*;
 import com.deokhugam.backend.mapper.PopularReviewMapper;
 import com.deokhugam.backend.mapper.ReviewMapper;
 import com.deokhugam.backend.repository.*;
+import com.deokhugam.backend.repository.query.ReviewQueryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ public class ReviewService {
     private final ReviewLikeRepository reviewLikeRepository;
     private final BookRepository bookRepository;
     private final ReviewRepository reviewRepository;
+    private final ReviewQueryRepository reviewQueryRepository;
     private final UserRepository userRepository;
     private final PopularReviewRepository popularReviewRepository;
     private final NotificationService notificationService;
@@ -67,11 +69,11 @@ public class ReviewService {
         PageRequest pageRequest = PageRequest.of(0, size + 1);
 
         if (sortField.equals("rating")) {
-            reviews = reviewRepository.findWithRatingSort(
+            reviews = reviewQueryRepository.findWithRatingSort(
                     bookId, ratingCursor, createdAtCursor, isAsc, keyword, pageRequest
             );
         } else {
-            reviews = reviewRepository.findWithCreatedAtSort(
+            reviews = reviewQueryRepository.findWithCreatedAtSort(
                     bookId, createdAtCursor, isAsc, keyword, pageRequest
             );
         }
@@ -123,8 +125,8 @@ public class ReviewService {
         long totalElements;
         if (keyword != null && !keyword.trim().isEmpty()) {
             totalElements = bookId != null
-                    ? reviewRepository.countByBookIdAndKeyword(bookId, keyword)
-                    : reviewRepository.countByKeyword(keyword);
+                    ? reviewQueryRepository.countByBookIdAndKeyword(bookId, keyword)
+                    : reviewQueryRepository.countByKeyword(keyword);
         } else {
             totalElements = bookId != null
                     ? reviewRepository.countByBookId(bookId)
