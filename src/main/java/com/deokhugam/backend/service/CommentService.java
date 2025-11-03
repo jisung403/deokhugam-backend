@@ -139,6 +139,14 @@ public class CommentService {
         }
 
         comment.softDelete(); // BaseSoftDeletableEntity의 공통 메서드 호출
+        // 집계: commentCount 1 감소 (원자적 감소; 0 이하로 내려가는 것 방지)
+
+        UUID reviewId = comment.getReview().getId();
+        em.createQuery(
+                        "update Review r set r.commentCount = r.commentCount - 1 " +
+                                "where r.id = :id and r.commentCount > 0")
+                .setParameter("id", reviewId)
+                .executeUpdate();
     }
 
     // 물리 삭제 (hardDelete)
@@ -151,16 +159,9 @@ public class CommentService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "댓글 삭제 권한이 없습니다.");
         }
 
-        UUID reviewId = comment.getReview().getId();
-
         commentRepository.delete(comment);
 
-        // 집계: commentCount 1 감소 (원자적 감소; 0 이하로 내려가는 것 방지)
-        em.createQuery(
-                        "update Review r set r.commentCount = r.commentCount - 1 " +
-                                "where r.id = :id and r.commentCount > 0")
-                .setParameter("id", reviewId)
-                .executeUpdate();
+
 
         // 리팩토링 참고:
         // - Notification.comment_id 가 FK ON DELETE SET NULL 이면 DB가 자동 반영
