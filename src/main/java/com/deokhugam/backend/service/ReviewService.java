@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.*;
 
+import static com.deokhugam.backend.entity.QReview.review;
+
 @Service
 @RequiredArgsConstructor
 public class ReviewService {
@@ -30,7 +32,7 @@ public class ReviewService {
     private final UserRepository userRepository;
     private final PopularReviewRepository popularReviewRepository;
     private final NotificationService notificationService;
-
+    private final BookService bookService;
     private final ReviewMapper reviewMapper;
     private final PopularReviewMapper popularReviewMapper;
 
@@ -160,6 +162,8 @@ public class ReviewService {
         Review review = reviewMapper.toReview(req, book, user);
         reviewRepository.save(review);
 
+        // ✅ 리뷰 생성 후 통계 반영
+        bookService.refreshForBook(req.bookId());
         return reviewMapper.toReviewDto(review, false);
     }
 
@@ -264,6 +268,9 @@ public class ReviewService {
                 .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
         review.update(req);
 
+
+        bookService.refreshForBook(review.getBook().getId());
+
         boolean likedByMe = reviewLikeRepository.existsByReviewIdAndUserId(reviewId, review.getUser().getId());
         return reviewMapper.toReviewDto(review, likedByMe);
     }
@@ -273,13 +280,23 @@ public class ReviewService {
     public void softDelete(UUID reviewId) {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
+        UUID bookId = review.getBook().getId();
+
         review.softDelete();
+
+        bookService.refreshForBook(bookId);
     }
 
     // 리뷰 물리 삭제
     @Transactional
     public void hardDelete(UUID reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
+        UUID bookId = review.getBook().getId();
+
         reviewRepository.deleteById(reviewId);
+
+        bookService.refreshForBook(bookId);
     }
 
     // 리뷰 좋아요

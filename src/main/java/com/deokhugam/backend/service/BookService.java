@@ -14,6 +14,7 @@ import com.deokhugam.backend.integration.naver.NaverBookClient;
 import com.deokhugam.backend.integration.ocr.OcrClient;
 import com.deokhugam.backend.mapper.BookMapper;
 import com.deokhugam.backend.repository.BookRepository;
+import com.deokhugam.backend.repository.ReviewRepository;
 import com.deokhugam.backend.repository.query.BookQueryRepository;
 import com.deokhugam.backend.repository.query.PopularBookQueryRepository;
 import com.deokhugam.backend.storage.FileStorage;
@@ -34,6 +35,7 @@ import java.util.regex.Pattern;
 @Service
 public class BookService {
     private final BookRepository bookRepository;
+    private final ReviewRepository reviewRepository;
     private final FileStorage fileStorage;
     private final BookMapper bookMapper;
     private final BookQueryRepository bookQueryRepository;
@@ -197,5 +199,18 @@ public class BookService {
         Matcher m = pattern.matcher(text); // 매처 생성
         return m.find() ? m.group() : null; // 매칭 성공 시 해당 문자열, 아니면 null
     }
+
+    /** 단일 도서의 평균/개수를 재계산하여 Book 테이블에 반영 */
+    @Transactional
+    public void refreshForBook(UUID bookId) {
+        long count = reviewRepository.countByBookId(bookId);
+        Double avgOrNull = reviewRepository.avgRatingByBookId(bookId);
+        double avg = (avgOrNull == null) ? 0.0 : avgOrNull;
+        // 보기 좋게 1자리 반올림(원하면 제거)
+        double rounded = Math.round(avg * 10.0) / 10.0;
+
+        bookRepository.updateStats(bookId, rounded, (int) count);
+    }
+
 
 }
