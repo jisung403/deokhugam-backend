@@ -159,8 +159,6 @@ public class CommentService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "댓글 삭제 권한이 없습니다.");
         }
 
-        UUID reviewId = comment.getReview().getId();
-
         commentRepository.delete(comment);
 
 
