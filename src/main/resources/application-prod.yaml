@@ -1,49 +1,24 @@
 # src/main/resources/application-prod.yml
-server:
-  port: 8080
-  servlet:
-    encoding:
-      charset: UTF-8
-      enabled: true
-      force: true
-  compression:               # 응답 압축(이미지/JSON 트래픽 절감)
-    enabled: true
-    mime-types: application/json,text/html,text/plain,text/xml,text/css,application/javascript,application/xml
-    min-response-size: 1024
-  forward-headers-strategy: native  # Nginx/ALB 뒤에서 X-Forwarded-* 신뢰
-
 spring:
-  application:
-    name: deokhugam
-  profiles:
-    active: prod
-
   config:
-    # .env(.env, 환경변수)에서 비밀값 로드 (있으면 자동)
     import: optional:dotenv:.
     activate:
       on-profile: prod
 
   datasource:
-    driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://${DB_HOST:${RDS_ENDPOINT}}:${DB_PORT:5432}/${DB_NAME:postgres}
+    url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
-    hikari:
-      maximum-pool-size: 10
-      minimum-idle: 5
-      connection-timeout: 20000
-      idle-timeout: 600000
-      max-lifetime: 1800000
+    driver-class-name: org.postgresql.Driver
 
   sql:
     init:
-      mode: never            # 운영에서 schema.sql/data.sql 실행 금지
+      mode: never
 
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate     # 운영은 검증만 (스키마 자동변경 금지)
+      ddl-auto: validate
     show-sql: false
     properties:
       hibernate:
@@ -51,53 +26,35 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         jdbc.lob.non_contextual_creation: true
 
-  servlet:
-    multipart:               # 업로드 제한 (필요 시 조정)
-      max-file-size: 10MB
-      max-request-size: 10MB
+cloud:
+  aws:
+    s3:
+      bucket: ${AWS_S3_BUCKET}
+    region:
+      static: ${AWS_REGION:ap-northeast-2}
+    credentials:
+      access-key: ${AWS_ACCESS_KEY_ID}
+      secret-key: ${AWS_SECRET_ACCESS_KEY}
 
-logging:
-  level:
-    root: INFO
-    org.springframework.web: INFO
-    org.hibernate.SQL: OFF
-    org.hibernate.orm.jdbc.bind: OFF
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-  endpoint:
-    health:
-      show-details: never
-
-# ───────────────────────────────────────────────────────────────────
-# 앱 커스텀 설정
-# ───────────────────────────────────────────────────────────────────
 app:
-  # 운영에서는 S3를 쓰므로 upload-dir은 사용하지 않음(로컬용)
   web:
     public-base-path: /sb/deokhugam
 
   external:
     naver:
       base-url: https://openapi.naver.com/v1/search
-      client-id: ${NAVER_CLIENT_ID:}          # 환경변수/Run Config에서 주입
-      client-secret: ${NAVER_CLIENT_SECRET:}  # 환경변수/Run Config에서 주입
-      download-thumbnail: true                # 썸네일 바이트 받아서 S3에 업로드
+      client-id: ${NAVER_CLIENT_ID}
+      client-secret: ${NAVER_CLIENT_SECRET}
+      download-thumbnail: true
 
     ocr:
       base-url: https://api.ocr.space
-      api-key: ${OCR_SPACE_API_KEY:}          # 환경변수/Run Config에서 주입
+      api-key: ${OCR_SPACE_API_KEY}
       ocr-engine: 2
       language: kor
 
-# ───────────────────────────────────────────────────────────────────
-# AWS S3 설정 (자격증명은 환경변수 사용: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY)
-# ───────────────────────────────────────────────────────────────────
-aws:
-  region: ap-northeast-2
-  s3:
-    bucket: ${S3_BUCKET_NAME:deokhugam-thumbnail}
-    prefix: uploads
+logging:
+  level:
+    root: INFO
+    org.springframework.web: INFO
+    org.hibernate.SQL: OFF
