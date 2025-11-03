@@ -27,4 +27,9 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             @Param("userId") UUID userId,
             @Param("bookId") UUID bookId
     );
+
+    // 평균 쿼리
+    @Query("SELECT AVG(r.rating) FROM Review r WHERE r.book.id = :bookId AND r.deletedAt IS NULL")
+    Double avgRatingByBookId(@Param("bookId") UUID bookId);
+
 }
