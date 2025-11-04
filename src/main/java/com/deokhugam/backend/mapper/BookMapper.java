@@ -15,11 +15,15 @@ public interface BookMapper { // BookMapper 인터페이스 선언
     @Mapping(target = "deletedAt", ignore = true) // 논리삭제 컬럼 무시
     @Mapping(target = "reviewCount", constant = "0") // 리뷰 수 기본값 0 설정
     @Mapping(target = "rating", constant = "0.0") // 평점 기본값 0.0 설정
-    @Mapping(target = "thumbnailUrl", source = "thumbnailUrl") // 썸네일 URL은 서비스 계층에서 주입
+//    @Mapping(target = "thumbnailUrl", source = "thumbnailUrl") // 썸네일 URL은 서비스 계층에서 주입
+    // 🔒 타입변환 경로 차단: 파라미터 thumbnailUrl 그대로 대입
+    @Mapping(target = "thumbnailUrl", expression = "java(thumbnailUrl)")
     @Mapping(target = "isbn", expression = "java(normalizeIsbn(request.isbn()))") // ISBN 정규화 처리
     Book toEntity(BookCreateRequest request, String thumbnailUrl); // 생성 요청 → 엔티티 매핑 메서드
 
     // 엔티티 → 응답 DTO
+    // toDto도 동일하게 명시 (String→String 변환 우회)
+    @Mapping(target = "thumbnailUrl", expression = "java(book.getThumbnailUrl())")
     BookDto toDto(Book book); // MapStruct가 동일 필드명을 자동 매핑
 
     // --- 아래는 커스텀 헬퍼 메서드 ---

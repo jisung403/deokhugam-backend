@@ -58,15 +58,43 @@ public class BookService {
 
         String thumbnailUrl = null; // 업로드된 썸네일 URL을 보관할 변수를 null로 초기화
         System.out.println("[CREATE] thumbnail null? " + (thumbnailImage == null) + ", empty? " + (thumbnailImage != null && thumbnailImage.isEmpty()));
+
         if (thumbnailImage != null && !thumbnailImage.isEmpty()) { // 파일이 전달되었고 내용이 비어있지 않다면
             String savedName = fileStorage.saveAttachFile(thumbnailImage); // 저장된 파일명
             System.out.println("[CREATE] savedName=" + savedName);
             thumbnailUrl = fileStorage.getAttachFileUrl(savedName);        // 접근 가능한 URL 생성
+            System.out.println("[CREATE] thumbnailUrl=" + thumbnailUrl);
         }
 
         Book entity = bookMapper.toEntity(request, thumbnailUrl); // 요청 DTO와 썸네일 URL을 이용해 엔티티를 생성
+        System.out.println("[CREATE] entity.thumbnailUrl=" + entity.getThumbnailUrl());
+
+        if (thumbnailUrl != null && entity.getThumbnailUrl() != null
+                && !entity.getThumbnailUrl().equals(thumbnailUrl)) {
+            entity.updateThumbnailUrl(thumbnailUrl); // URL 원본 강제 복구
+            System.out.println("[CREATE] force-set original thumbnailUrl");
+        }
+
         Book saved = bookRepository.save(entity);
-        return bookMapper.toDto(saved);
+        System.out.println("[CREATE] saved.thumbnailUrl=" + saved.getThumbnailUrl());
+        // MapStruct 대신 직접 DTO 생성 (thumbnailUrl 원본 그대로 박제)
+        BookDto dto = new BookDto(
+                saved.getId(),
+                saved.getTitle(),
+                saved.getAuthor(),
+                saved.getDescription(),
+                saved.getPublisher(),
+                saved.getPublishedDate(),
+                saved.getIsbn(),
+                saved.getThumbnailUrl(),   // ✅ 엔티티의 ‘정상’ 값 그대로
+                saved.getReviewCount(),
+                saved.getRating(),
+                saved.getCreatedAt(),
+                saved.getUpdatedAt()
+        );
+        System.out.println("[CREATE] dto.thumbnailUrl=" + dto.thumbnailUrl());
+        return dto;
+
     }
 
     // 도서 상세 정보 조회
@@ -102,6 +130,14 @@ public class BookService {
 
             String savedName = fileStorage.saveAttachFile(thumbnailImage);
             String newUrl = fileStorage.getAttachFileUrl(savedName);
+
+            // 가드
+            book.updateThumbnailUrl(newUrl); // 먼저 세팅
+
+            // 혹시 세팅 과정에서 변조됐는지 방어 (가드)
+            if (newUrl != null && !newUrl.equals(book.getThumbnailUrl())) {
+                book.updateThumbnailUrl(newUrl);
+            }
 
             // 엔티티에 최종 URL 반영 (세터나 도메인 메서드가 있으면 그걸 사용)
             try {
