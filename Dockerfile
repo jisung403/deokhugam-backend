@@ -24,8 +24,9 @@ WORKDIR /app
 # 빌드된 jar 복사
 COPY --from=builder /app/build/libs/*.jar app.jar
 
-# ✅ 여기서 .env 파일을 복사 (이 부분 추가!)
-COPY .env .env
+## docker-compose에 env 설정 추가해서 삭제해도됨
+## ✅ 여기서 .env 파일을 복사 (이 부분 추가!)
+#COPY .env .env
 
 # 환경 변수 (Spring profile)
 ENV SPRING_PROFILES_ACTIVE=prod
