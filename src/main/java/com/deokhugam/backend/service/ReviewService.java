@@ -11,6 +11,7 @@ import com.deokhugam.backend.entity.*;
 import com.deokhugam.backend.mapper.PopularReviewMapper;
 import com.deokhugam.backend.mapper.ReviewMapper;
 import com.deokhugam.backend.repository.*;
+import com.deokhugam.backend.repository.query.PopularReviewQueryRepository;
 import com.deokhugam.backend.repository.query.ReviewQueryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -20,8 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.*;
 
-import static com.deokhugam.backend.entity.QReview.review;
-
 @Service
 @RequiredArgsConstructor
 public class ReviewService {
@@ -30,7 +29,7 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final ReviewQueryRepository reviewQueryRepository;
     private final UserRepository userRepository;
-    private final PopularReviewRepository popularReviewRepository;
+    private final PopularReviewQueryRepository popularReviewQueryRepository;
     private final NotificationService notificationService;
     private final BookService bookService;
     private final ReviewMapper reviewMapper;
@@ -190,7 +189,7 @@ public class ReviewService {
         List<PopularReview> popularReviews;
         PageRequest pageRequest = PageRequest.of(0, size + 1);
 
-        popularReviews = popularReviewRepository.findPopularReviewsWithCursor(
+        popularReviews = popularReviewQueryRepository.findWithCursor(
                 period, cursorScore, cursorCreatedAt, pageRequest
         );
 
@@ -238,7 +237,7 @@ public class ReviewService {
         }
 
         // 전체 개수 조회
-        long totalElements = popularReviewRepository.countByPeriod(period);
+        long totalElements = popularReviewQueryRepository.countByPeriod(period);
 
         return new CursorPageResponsePopularReviewDto(
                 popularReviewDtos,
