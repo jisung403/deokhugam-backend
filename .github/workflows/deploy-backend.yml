@@ -34,7 +34,7 @@ jobs:
 
       - name: 🧱 Build Spring Boot project
         run: |
-          chmod +x gradlew        # ✅ gradlew 실행 권한 부여
+          chmod +x gradlew
           ./gradlew clean build -x test
 
       - name: 🔐 Configure AWS credentials
@@ -42,7 +42,7 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
+          aws-region: ${{ secrets.AWS_REGION }}    # ✅ 수정 완료
 
       - name: 🐳 Login to Amazon ECR
         id: login-ecr
