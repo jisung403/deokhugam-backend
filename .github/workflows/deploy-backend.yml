@@ -5,11 +5,11 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
-  workflow_dispatch:   # 👈 수동 실행 버튼 활성화 (Actions 탭에서 Run 가능)
+  workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write   # 👈 GitHub → AWS OIDC 인증을 위한 권한
+  id-token: write
 
 jobs:
   deploy-backend:
@@ -33,7 +33,9 @@ jobs:
           distribution: 'temurin'
 
       - name: 🧱 Build Spring Boot project
-        run: ./gradlew clean build -x test   # ✅ working-directory 제거!
+        run: |
+          chmod +x gradlew        # ✅ gradlew 실행 권한 부여
+          ./gradlew clean build -x test
 
       - name: 🔐 Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
