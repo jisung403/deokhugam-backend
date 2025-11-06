@@ -1,5 +1,7 @@
 package com.deokhugam.backend.exception;
 
+import com.deokhugam.backend.exception.book.BookErrorCode;
+import com.deokhugam.backend.exception.book.BookException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -58,6 +61,19 @@ public class GlobalExceptionHandler {
         ErrorResponse response = new ErrorResponse(Instant.now(), "VALIDATION_ERROR", "요청 데이터 유효성 검사에 실패했습니다", validationErrors, ex.getClass().getSimpleName(), HttpStatus.BAD_REQUEST.value());
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    @ExceptionHandler(BookException.class) // BookException 전용 처리기
+    public ResponseEntity<Map<String, Object>> handleBookException(BookException ex) { // 핸들러 메서드
+        BookErrorCode ec = ex.getErrorCode(); // 에러코드 추출
+        Map<String, Object> body = new HashMap<>(); // 응답 바디 맵 생성
+        body.put("timestamp", Instant.now()); // 현재 시각
+        body.put("code", ec.getCode()); // 스펙상의 code
+        body.put("message", ex.getEffectiveMessage()); // 메시지
+        body.put("details", Collections.emptyMap()); // 비어있는 details
+        body.put("exceptionType", "BookException"); // 예외 타입 문자열
+        body.put("status", ec.getHttpStatus().value()); // 숫자 상태코드
+        return ResponseEntity.status(ec.getHttpStatus()).body(body); // 상태코드와 함께 반환
     }
 
 

@@ -2,9 +2,11 @@ package com.deokhugam.backend.dto.book;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
+
 
 public record BookDto(
-        Long id,
+        UUID id,
         String title,
         String author,
         String description,
