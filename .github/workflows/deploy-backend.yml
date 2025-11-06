@@ -5,11 +5,11 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
-  workflow_dispatch:
+  workflow_dispatch:   # 👈 수동 실행도 가능
 
 permissions:
   contents: read
-  id-token: write
+  id-token: write      # 👈 GitHub → AWS 인증용
 
 jobs:
   deploy-backend:
@@ -42,7 +42,7 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION }}    # ✅ 수정 완료
+          aws-region: ${{ secrets.AWS_REGION }}
 
       - name: 🐳 Login to Amazon ECR
         id: login-ecr
@@ -66,13 +66,25 @@ jobs:
             --query "services[0].taskDefinition" \
             --output text)
 
-          echo "🧩 Downloading task definition JSON..."
+          echo "🧩 Downloading and cleaning task definition JSON..."
           aws ecs describe-task-definition \
             --task-definition $TASK_DEF_ARN \
             --query "taskDefinition" > task-def.json
 
+          # ✅ 불필요한 읽기 전용 필드 제거
+          cat task-def.json | jq 'del(
+            .taskDefinitionArn,
+            .revision,
+            .status,
+            .requiresAttributes,
+            .compatibilities,
+            .registeredAt,
+            .registeredBy
+          )' > cleaned-task-def.json
+
           echo "🪄 Updating image tag in task definition..."
-          NEW_TASK_DEF=$(jq --arg IMAGE "$ECR_REPOSITORY:$IMAGE_TAG" '.containerDefinitions[0].image = $IMAGE' task-def.json)
+          NEW_TASK_DEF=$(jq --arg IMAGE "$ECR_REPOSITORY:$IMAGE_TAG" \
+            '.containerDefinitions[0].image = $IMAGE' cleaned-task-def.json)
           echo "$NEW_TASK_DEF" > new-task-def.json
 
           echo "📦 Registering new task definition..."
