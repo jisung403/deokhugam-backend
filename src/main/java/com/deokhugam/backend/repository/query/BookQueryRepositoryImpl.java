@@ -7,13 +7,13 @@ import com.deokhugam.backend.entity.QBook;
 import com.deokhugam.backend.mapper.BookMapper;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.OrderSpecifier;
-import com.querydsl.core.types.dsl.ComparableExpressionBase; // 비교 가능 표현식 임포트
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -22,128 +22,248 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BookQueryRepositoryImpl implements BookQueryRepository {
 
-    private final JPAQueryFactory queryFactory; // QueryDSL JPA 쿼리 팩토리 의존성 보관
-    private final BookMapper bookMapper; // 엔티티↔DTO 매핑을 위한 매퍼 의존성 보관
+    private static final QBook b = QBook.book;
+    private static final int DEFAULT_PAGE_SIZE = 20; // 기본 20개
 
-    private static final QBook b = QBook.book; // QBook 정적 참조를 생성해 사용 편의 확보
+    private final JPAQueryFactory queryFactory;
+    private final BookMapper bookMapper;
 
-    @Override // 인터페이스 메서드 구현 시작
-    public CursorPageResponseBookDto findByKeywordWithCursor( // 커서 기반 목록 조회 구현
-                                                              String keyword, // 검색어
-                                                              String orderBy, // 정렬 기준
-                                                              Sort.Direction direction, // 정렬 방향
-                                                              UUID cursor, // 커서 id
-                                                              Instant after, // 보조 커서 createdAt
-                                                              int limit // 페이지 크기
+    @Override
+    public CursorPageResponseBookDto findByKeywordWithCursor(
+            String keyword,
+            String orderBy,
+            Sort.Direction direction,
+            UUID cursor,
+            Instant after,    // 시그니처 유지(내부에선 사용 안 함)
+            int limit
     ) {
-        Sort.Direction dir = (direction != null) ? direction : Sort.Direction.DESC; // 정렬 방향 기본값을 DESC로 설정
-        int size = (limit > 0) ? limit : 50; // 페이지 크기 기본값 50 설정
-        String sortKey = (orderBy == null || orderBy.isBlank()) // 정렬 키가 비었는지 검사
-                ? "title" // 기본 정렬 키를 title로 설정
-                : orderBy.toLowerCase(Locale.ROOT); // 제공된 값을 소문자로 변환해 사용
+        // 1) 기본 파라미터 정리
+        Sort.Direction dir = (direction != null) ? direction : Sort.Direction.DESC;
+        int size = (limit > 0) ? limit : DEFAULT_PAGE_SIZE;
+        String sortKey = (orderBy == null || orderBy.isBlank())
+                ? "title"
+                : orderBy.toLowerCase(Locale.ROOT);
 
-        BooleanBuilder where = new BooleanBuilder(); // 동적 조건 생성을 위한 빌더 생성
-        where.and(b.deletedAt.isNull()); // 논리삭제 되지 않은 도서만 조회
-
-        if (keyword != null && !keyword.isBlank()) { // 검색어가 제공된 경우
-            String kw = "%" + keyword.trim() + "%"; // 부분일치 패턴을 생성
-            where.and( // OR 조건으로 제목/저자/ISBN을 부분일치 매칭
+        // 2) 기본 where (삭제 제외 + 검색어)
+        BooleanBuilder where = new BooleanBuilder();
+        where.and(b.deletedAt.isNull());
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = "%" + keyword.trim() + "%";
+            where.and(
                     b.title.likeIgnoreCase(kw)
                             .or(b.author.likeIgnoreCase(kw))
                             .or(b.isbn.likeIgnoreCase(kw))
-            ); // where 조건 완성
+            );
         }
 
-        if (after != null && cursor != null) { // 커서 페이징 조건(보조 커서와 id가 함께 온 경우)
-            if (dir == Sort.Direction.DESC) { // 내림차순인 경우
-                where.and( // createdAt이 더 과거이거나, 같다면 id가 더 작은 레코드를 선택
-                        b.createdAt.lt(after)
-                                .or(b.createdAt.eq(after).and(b.id.lt(cursor)))
-                ); // 커서 조건 완성
-            } else { // 오름차순인 경우
-                where.and( // createdAt이 더 미래이거나, 같다면 id가 더 큰 레코드를 선택
-                        b.createdAt.gt(after)
-                                .or(b.createdAt.eq(after).and(b.id.gt(cursor)))
-                ); // 커서 조건 완성
+        // 3) 커서 조건(있다면): 커서 행을 DB에서 한 번 읽어서 상수로 비교
+        if (cursor != null) {
+            Book cursorRow = queryFactory
+                    .selectFrom(b)
+                    .where(b.id.eq(cursor))
+                    .fetchOne();
+
+            if (cursorRow != null) {
+                applyCursorCondition(where, sortKey, dir,
+                        cursor,
+                        cursorRow.getTitle(),
+                        cursorRow.getPublishedDate(),
+                        cursorRow.getRating(),
+                        cursorRow.getReviewCount(),
+                        cursorRow.getCreatedAt());
             }
         }
 
-        OrderSpecifier<?>[] order = buildOrder(sortKey, dir); // 정렬 지정자 배열 생성(주 정렬 + createdAt + id)
+        // 4) 정렬: 주 정렬키 + createdAt + id
+        OrderSpecifier<?>[] order = buildOrder(sortKey, dir);
 
-        List<Book> rows = queryFactory // 실제 데이터 조회 시작
-                .selectFrom(b) // books 테이블을 선택
-                .where(where) // 위에서 만든 동적 조건 적용
-                .orderBy(order) // 정렬 지정자 적용
-                .limit(size + 1L) // 다음 페이지 여부 판단을 위해 1건 더 조회
-                .fetch(); // 리스트로 결과 수집
+        // 5) 데이터 조회(+1개 더 조회해서 hasNext 판단)
+        List<Book> rows = queryFactory
+                .selectFrom(b)
+                .where(where)
+                .orderBy(order)
+                .limit(size + 1L)
+                .fetch();
 
-        boolean hasNext = rows.size() > size; // 조회 결과가 size보다 크면 다음 페이지가 존재
-        if (hasNext) { rows.remove(rows.size() - 1); } // 마지막 1건은 미리보기 용이므로 제거
-
-        Long totalCount = queryFactory // 총 개수 조회(커서 조건 제외, 검색/삭제 조건만 반영)
-                .select(b.count()) // count(*) 선택
-                .from(b) // from books
-                .where(whereWithoutCursor(keyword)) // 커서 조건을 제외한 where 재구성
-                .fetchOne(); // 단일 결과 수신
-
-        long totalElements = (totalCount != null) ? totalCount : 0L; // 널 가드 후 기본값 처리
-
-        List<BookDto> content = rows.stream() // 엔티티 리스트를 스트림으로 변환
-                .map(bookMapper::toDto) // 각 엔티티를 DTO로 매핑
-                .toList(); // 리스트로 수집
-
-        String nextCursor = null; // 다음 커서 id 초기값
-        Instant nextAfter = null; // 다음 after(createdAt) 초기값
-        if (hasNext && !rows.isEmpty()) { // 다음 페이지가 있고 결과가 비어있지 않다면
-            Book last = rows.get(rows.size() - 1); // 마지막 요소를 취득
-            nextCursor = last.getId().toString(); // 다음 커서로 마지막 id를 사용
-            nextAfter = last.getCreatedAt(); // 다음 after로 마지막 createdAt을 사용
+        boolean hasNext = rows.size() > size;
+        if (hasNext) {
+            rows.remove(rows.size() - 1);
         }
 
-        return new CursorPageResponseBookDto( // 커서 페이지 응답 DTO 생성
-                content, // 현재 페이지 콘텐츠
-                nextCursor, // 다음 커서
-                nextAfter, // 다음 after
-                size, // 요청 크기
-                totalElements, // 전체 개수
-                hasNext // 다음 페이지 존재 여부
-        ); // 응답 DTO 반환
+        // 6) 전체 개수(커서 조건 제외, 검색/삭제만 반영)
+        Long totalCount = queryFactory
+                .select(b.count())
+                .from(b)
+                .where(buildBaseFilter(keyword))
+                .fetchOne();
+        long totalElements = (totalCount == null) ? 0L : totalCount;
+
+        // 7) DTO 매핑
+        List<BookDto> content = rows.stream().map(bookMapper::toDto).toList();
+
+        // 8) 다음 커서 계산
+        String nextCursor = null;
+        Instant nextAfter = null; // 시그니처 맞춤용
+        if (hasNext && !rows.isEmpty()) {
+            Book last = rows.get(rows.size() - 1);
+            nextCursor = last.getId().toString();
+            nextAfter = last.getCreatedAt();
+        }
+
+        // 9) 응답
+        return new CursorPageResponseBookDto(
+                content,
+                nextCursor,
+                nextAfter,
+                size,
+                totalElements,
+                hasNext
+        );
     }
 
-    private BooleanBuilder whereWithoutCursor(String keyword) { // 커서 제외 where 조건을 재구성하는 헬퍼 메서드
-        BooleanBuilder where = new BooleanBuilder(); // 새 BooleanBuilder 생성
-        where.and(b.deletedAt.isNull()); // 논리삭제 조건 추가
-        if (keyword != null && !keyword.isBlank()) { // 검색어가 존재하면
-            String kw = "%" + keyword.trim() + "%"; // like 패턴 구성
-            where.and( // 제목/저자/ISBN 부분일치 OR 조건
+    /** 검색/삭제 기본 필터(커서 제외) */
+    private BooleanBuilder buildBaseFilter(String keyword) {
+        BooleanBuilder where = new BooleanBuilder();
+        where.and(b.deletedAt.isNull());
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = "%" + keyword.trim() + "%";
+            where.and(
                     b.title.likeIgnoreCase(kw)
                             .or(b.author.likeIgnoreCase(kw))
                             .or(b.isbn.likeIgnoreCase(kw))
-            ); // 조건 완성
+            );
         }
-        return where; // 완성된 where 반환
+        return where;
     }
 
-    private OrderSpecifier<?>[] buildOrder(String sortKey, Sort.Direction dir) { // 정렬 지정자를 구성하는 헬퍼 메서드
-        OrderSpecifier<?> primary; // 주 정렬 지정자를 담을 변수
-        if ("publisheddate".equals(sortKey)) { // publishedDate 정렬을 선택한 경우
-            primary = (dir == Sort.Direction.DESC) ? b.publishedDate.desc() : b.publishedDate.asc(); // 방향에 따른 지정자 생성
-        } else if ("rating".equals(sortKey)) { // rating 정렬을 선택한 경우
-            primary = (dir == Sort.Direction.DESC) ? b.rating.desc() : b.rating.asc(); // 방향에 따른 지정자 생성
-        } else if ("reviewcount".equals(sortKey)) { // reviewCount 정렬을 선택한 경우
-            primary = (dir == Sort.Direction.DESC) ? b.reviewCount.desc() : b.reviewCount.asc(); // 방향에 따른 지정자 생성
-        } else { // 기본 또는 title 정렬
-            primary = (dir == Sort.Direction.DESC) ? b.title.desc() : b.title.asc(); // 방향에 따른 지정자 생성
+    /** 정렬키 + createdAt + id 순서의 정렬 지정자 */
+    private OrderSpecifier<?>[] buildOrder(String sortKey, Sort.Direction dir) {
+        OrderSpecifier<?> primary;
+        if ("publisheddate".equals(sortKey)) {
+            primary = (dir == Sort.Direction.DESC) ? b.publishedDate.desc() : b.publishedDate.asc();
+        } else if ("rating".equals(sortKey)) {
+            primary = (dir == Sort.Direction.DESC) ? b.rating.desc() : b.rating.asc();
+        } else if ("reviewcount".equals(sortKey)) {
+            primary = (dir == Sort.Direction.DESC) ? b.reviewCount.desc() : b.reviewCount.asc();
+        } else if ("createdat".equals(sortKey)) {
+            primary = (dir == Sort.Direction.DESC) ? b.createdAt.desc() : b.createdAt.asc();
+        } else { // title
+            primary = (dir == Sort.Direction.DESC) ? b.title.desc() : b.title.asc();
         }
 
-        OrderSpecifier<?> secondary = (dir == Sort.Direction.DESC) // 보조 정렬은 createdAt
-                ? b.createdAt.desc() // 내림차순이면 createdAt DESC
-                : b.createdAt.asc(); // 오름차순이면 createdAt ASC
+        OrderSpecifier<?> secondary = (dir == Sort.Direction.DESC) ? b.createdAt.desc() : b.createdAt.asc();
+        OrderSpecifier<?> tieBreaker = (dir == Sort.Direction.DESC) ? b.id.desc() : b.id.asc();
 
-        OrderSpecifier<?> tieBreaker = (dir == Sort.Direction.DESC) // 최종 tie-breaker는 id
-                ? b.id.desc() // 내림차순이면 id DESC
-                : b.id.asc(); // 오름차순이면 id ASC
+        return new OrderSpecifier<?>[]{ primary, secondary, tieBreaker };
+    }
 
-        return new OrderSpecifier<?>[]{ primary, secondary, tieBreaker }; // 정렬 지정자 배열 반환
+    /**
+     * 커서 조건을 (정렬키 → createdAt → id) 사전식으로 적용.
+     * desc:
+     *   key < key0 OR (key = key0 AND (createdAt < createdAt0 OR (createdAt = createdAt0 AND id < id0)))
+     * asc:
+     *   key > key0 OR (key = key0 AND (createdAt > createdAt0 OR (createdAt = createdAt0 AND id > id0)))
+     */
+    private void applyCursorCondition(BooleanBuilder where,
+                                      String sortKey,
+                                      Sort.Direction dir,
+                                      UUID cursorId,
+                                      String keyTitle0,
+                                      LocalDate keyPublishedDate0,
+                                      Double keyRating0,
+                                      Integer keyReviewCount0,
+                                      Instant createdAt0) {
+
+        boolean desc = (dir == Sort.Direction.DESC);
+
+        if ("publisheddate".equals(sortKey)) {
+            // 날짜 비교
+            if (desc) {
+                where.and(
+                        b.publishedDate.lt(keyPublishedDate0)
+                                .or(b.publishedDate.eq(keyPublishedDate0)
+                                        .and(b.createdAt.lt(createdAt0)
+                                                .or(b.createdAt.eq(createdAt0).and(b.id.lt(cursorId)))))
+                );
+            } else {
+                where.and(
+                        b.publishedDate.gt(keyPublishedDate0)
+                                .or(b.publishedDate.eq(keyPublishedDate0)
+                                        .and(b.createdAt.gt(createdAt0)
+                                                .or(b.createdAt.eq(createdAt0).and(b.id.gt(cursorId)))))
+                );
+            }
+            return;
+        }
+
+        if ("rating".equals(sortKey)) {
+            if (desc) {
+                where.and(
+                        b.rating.lt(keyRating0)
+                                .or(b.rating.eq(keyRating0)
+                                        .and(b.createdAt.lt(createdAt0)
+                                                .or(b.createdAt.eq(createdAt0).and(b.id.lt(cursorId)))))
+                );
+            } else {
+                where.and(
+                        b.rating.gt(keyRating0)
+                                .or(b.rating.eq(keyRating0)
+                                        .and(b.createdAt.gt(createdAt0)
+                                                .or(b.createdAt.eq(createdAt0).and(b.id.gt(cursorId)))))
+                );
+            }
+            return;
+        }
+
+        if ("reviewcount".equals(sortKey)) {
+            if (desc) {
+                where.and(
+                        b.reviewCount.lt(keyReviewCount0)
+                                .or(b.reviewCount.eq(keyReviewCount0)
+                                        .and(b.createdAt.lt(createdAt0)
+                                                .or(b.createdAt.eq(createdAt0).and(b.id.lt(cursorId)))))
+                );
+            } else {
+                where.and(
+                        b.reviewCount.gt(keyReviewCount0)
+                                .or(b.reviewCount.eq(keyReviewCount0)
+                                        .and(b.createdAt.gt(createdAt0)
+                                                .or(b.createdAt.eq(createdAt0).and(b.id.gt(cursorId)))))
+                );
+            }
+            return;
+        }
+
+        if ("createdat".equals(sortKey)) {
+            if (desc) {
+                where.and(
+                        b.createdAt.lt(createdAt0)
+                                .or(b.createdAt.eq(createdAt0).and(b.id.lt(cursorId)))
+                );
+            } else {
+                where.and(
+                        b.createdAt.gt(createdAt0)
+                                .or(b.createdAt.eq(createdAt0).and(b.id.gt(cursorId)))
+                );
+            }
+            return;
+        }
+
+        // 기본: title
+        if (desc) {
+            where.and(
+                    b.title.lt(keyTitle0)
+                            .or(b.title.eq(keyTitle0)
+                                    .and(b.createdAt.lt(createdAt0)
+                                            .or(b.createdAt.eq(createdAt0).and(b.id.lt(cursorId)))))
+            );
+        } else {
+            where.and(
+                    b.title.gt(keyTitle0)
+                            .or(b.title.eq(keyTitle0)
+                                    .and(b.createdAt.gt(createdAt0)
+                                            .or(b.createdAt.eq(createdAt0).and(b.id.gt(cursorId)))))
+            );
+        }
     }
 }

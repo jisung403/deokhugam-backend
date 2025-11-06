@@ -11,6 +11,7 @@ import com.deokhugam.backend.entity.*;
 import com.deokhugam.backend.mapper.PopularReviewMapper;
 import com.deokhugam.backend.mapper.ReviewMapper;
 import com.deokhugam.backend.repository.*;
+import com.deokhugam.backend.repository.query.PopularReviewQueryRepository;
 import com.deokhugam.backend.repository.query.ReviewQueryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -28,9 +29,9 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final ReviewQueryRepository reviewQueryRepository;
     private final UserRepository userRepository;
-    private final PopularReviewRepository popularReviewRepository;
+    private final PopularReviewQueryRepository popularReviewQueryRepository;
     private final NotificationService notificationService;
-
+    private final BookService bookService;
     private final ReviewMapper reviewMapper;
     private final PopularReviewMapper popularReviewMapper;
 
@@ -160,6 +161,8 @@ public class ReviewService {
         Review review = reviewMapper.toReview(req, book, user);
         reviewRepository.save(review);
 
+        // ✅ 리뷰 생성 후 통계 반영
+        bookService.refreshForBook(req.bookId());
         return reviewMapper.toReviewDto(review, false);
     }
 
@@ -186,7 +189,7 @@ public class ReviewService {
         List<PopularReview> popularReviews;
         PageRequest pageRequest = PageRequest.of(0, size + 1);
 
-        popularReviews = popularReviewRepository.findPopularReviewsWithCursor(
+        popularReviews = popularReviewQueryRepository.findWithCursor(
                 period, cursorScore, cursorCreatedAt, pageRequest
         );
 
@@ -234,7 +237,7 @@ public class ReviewService {
         }
 
         // 전체 개수 조회
-        long totalElements = popularReviewRepository.countByPeriod(period);
+        long totalElements = popularReviewQueryRepository.countByPeriod(period);
 
         return new CursorPageResponsePopularReviewDto(
                 popularReviewDtos,
@@ -264,6 +267,9 @@ public class ReviewService {
                 .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
         review.update(req);
 
+
+        bookService.refreshForBook(review.getBook().getId());
+
         boolean likedByMe = reviewLikeRepository.existsByReviewIdAndUserId(reviewId, review.getUser().getId());
         return reviewMapper.toReviewDto(review, likedByMe);
     }
@@ -273,13 +279,23 @@ public class ReviewService {
     public void softDelete(UUID reviewId) {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
+        UUID bookId = review.getBook().getId();
+
         review.softDelete();
+
+        bookService.refreshForBook(bookId);
     }
 
     // 리뷰 물리 삭제
     @Transactional
     public void hardDelete(UUID reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new NoSuchElementException("review not found: " + reviewId));
+        UUID bookId = review.getBook().getId();
+
         reviewRepository.deleteById(reviewId);
+
+        bookService.refreshForBook(bookId);
     }
 
     // 리뷰 좋아요
