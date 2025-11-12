@@ -26,8 +26,8 @@ public class PopularBookQueryRepositoryImpl implements PopularBookQueryRepositor
     @Override
     public CursorPageResponsePopularBookDto findByPopularBookIdWithCursor(PopularBookQuery query) {
         OrderSpecifier<?>[] order = "desc".equalsIgnoreCase(query.direction())
-                ? new OrderSpecifier[]{popularBook.score.desc(), popularBook.createdAt.desc(), popularBook.id.desc()}
-                : new OrderSpecifier[]{popularBook.score.asc(), popularBook.createdAt.asc(), popularBook.id.asc()};
+                ? new OrderSpecifier[]{popularBook.rank.desc(), popularBook.createdAt.desc(), popularBook.id.desc()}
+                : new OrderSpecifier[]{popularBook.rank.asc(), popularBook.createdAt.asc(), popularBook.id.asc()};
 
         List<PopularBook> rows = queryFactory // 실제 데이터 조회 시작
                 .selectFrom(popularBook) // books 테이블을 선택
