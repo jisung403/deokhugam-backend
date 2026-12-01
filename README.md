@@ -135,43 +135,47 @@ https://github.com/user-attachments/assets/a84797e2-13ed-41fb-96e2-f9f9a5295367
 
 ### 백엔드 서버
 
-```markdown
-backend/                           # 덕후감 백엔드 루트 디렉토리
-├── .github/                       # GitHub 설정 및 협업/배포 관련 구성
-│   ├── ISSUE_TEMPLATE/            # 이슈 템플릿 (버그/기능요청 등)
-│   ├── PULL_REQUEST_TEMPLATE/     # PR 템플릿
-│   └── workflows/                 # GitHub Actions CI/CD 워크플로우 정의
-├── Dockerfile                     # Docker 이미지 빌드 설정
-├── config/                        # 스프링 및 전역 환경 설정
-├── controller/                    # REST API 엔드포인트 (@RestController)
-├── dto/                           # 계층 간 데이터 전달용 DTO 모듈
-│   ├── book/                      # 도서 관련 DTO
-│   │   └── naver/                 # 네이버 API 연동 DTO
-│   ├── comment/                   # 댓글 DTO
-│   ├── cursor/                    # 커서 기반 페이지네이션 DTO
-│   ├── dashboard/                 # 대시보드/통계 DTO
-│   ├── notification/              # 알림 DTO
-│   ├── review/                    # 리뷰 DTO
-│   └── user/                      # 사용자/인증 DTO
-├── entity/                        # JPA 엔티티 모듈
-│   └── base/                      # 공통 엔티티(BaseEntity)
-├── exception/                     # 예외 및 에러 코드 관리
-│   ├── book/                      # 도서 도메인 예외
-│   └── user/                      # 사용자 도메인 예외
-├── integration/                   # 외부 서비스 연동 API 모듈
-│   ├── naver/                     # 네이버 도서 API 연동
-│   └── ocr/                       # OCR(이미지 텍스트 변환) API 연동
-├── mapper/                        # DTO ↔ Entity 변환 MapStruct 매퍼
-├── repository/                    # JPA/QueryDSL 기반 Repository 인터페이스
-│   └── query/                     # 페이지네이션 커스텀 쿼리(QueryDSL)
-├── service/                       # 서비스 계층 (비즈니스 로직)
-├── storage/                       # 스토리지 추상화 (파일/이미지 등)
-│   └── impl/                      # AWS S3 등 실제 스토리지 구현체
-├── support/                       # 공용 유틸/도우미/지원 클래스
-└───────────resources/             # 스프링 리소스 폴더
-            ├── application.yaml   # 공통 설정 파일 (프로필 분기 포함)
-            ├── application-dev.yaml   # 개발 환경 설정
-            └── application-prod.yaml  # 운영(프로덕션) 설정
+```text
+deokhugam-backend/
+├── .github/
+│   ├── ISSUE_TEMPLATE/                # 이슈 템플릿
+│   ├── pull_request_template.md       # PR 템플릿
+│   └── workflows/                     # GitHub Actions CI/CD (ECR push → ECS 업데이트)
+├── docs/                              # README 이미지, 발표 자료
+├── Dockerfile                         # 백엔드 이미지 빌드 (Java 17)
+├── build.gradle
+└── src/main/
+    ├── java/com/deokhugam/backend/
+    │   ├── config/                    # 전역 설정 (QueryDSL, S3, WebClient 등)
+    │   ├── controller/                # REST API 엔드포인트
+    │   ├── dto/                       # 요청·응답 DTO
+    │   │   ├── book/                  # 도서 (Naver 조회 결과 DTO 포함)
+    │   │   ├── comment/               # 댓글
+    │   │   ├── cursor/                # 커서 기반 목록 응답
+    │   │   ├── dashboard/             # 대시보드 순위
+    │   │   ├── notification/          # 알림
+    │   │   ├── review/                # 리뷰
+    │   │   └── user/                  # 사용자
+    │   ├── entity/                    # JPA 엔티티
+    │   │   └── base/                  # 공통 엔티티 (생성·수정·삭제 시각)
+    │   ├── exception/                 # 예외와 에러 코드
+    │   │   ├── book/
+    │   │   └── user/
+    │   ├── integration/               # 외부 API 연동
+    │   │   ├── naver/                 # Naver 책 검색 API
+    │   │   └── ocr/                   # OCR.space API
+    │   ├── mapper/                    # DTO ↔ Entity 변환 (MapStruct)
+    │   ├── repository/                # JPA Repository
+    │   │   └── query/                 # QueryDSL 커서 목록 조회
+    │   ├── service/                   # 비즈니스 로직
+    │   ├── storage/                   # 파일 저장 인터페이스
+    │   │   └── impl/                  # S3(운영) · 로컬 디스크(개발) 구현
+    │   └── support/                   # 공용 유틸 (ISBN 정규화)
+    └── resources/
+        ├── static/                    # 제공받은 프론트엔드 빌드 결과물
+        ├── application.yaml           # 공통 설정
+        ├── application-dev.yaml       # 로컬 개발 설정
+        └── application-prod.yaml      # 운영 설정
 ```
 
 ---
