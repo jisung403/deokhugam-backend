@@ -63,38 +63,11 @@ public class BookService {
             String savedName = fileStorage.saveAttachFile(thumbnailImage); // 저장된 파일명
             System.out.println("[CREATE] savedName=" + savedName);
             thumbnailUrl = fileStorage.getAttachFileUrl(savedName);        // 접근 가능한 URL 생성
-            System.out.println("[CREATE] thumbnailUrl=" + thumbnailUrl);
         }
 
         Book entity = bookMapper.toEntity(request, thumbnailUrl); // 요청 DTO와 썸네일 URL을 이용해 엔티티를 생성
-        System.out.println("[CREATE] entity.thumbnailUrl=" + entity.getThumbnailUrl());
-
-        if (thumbnailUrl != null && entity.getThumbnailUrl() != null
-                && !entity.getThumbnailUrl().equals(thumbnailUrl)) {
-            entity.updateThumbnailUrl(thumbnailUrl); // URL 원본 강제 복구
-            System.out.println("[CREATE] force-set original thumbnailUrl");
-        }
-
-        Book saved = bookRepository.save(entity);
-        System.out.println("[CREATE] saved.thumbnailUrl=" + saved.getThumbnailUrl());
-        // MapStruct 대신 직접 DTO 생성 (thumbnailUrl 원본 그대로 박제)
-        BookDto dto = new BookDto(
-                saved.getId(),
-                saved.getTitle(),
-                saved.getAuthor(),
-                saved.getDescription(),
-                saved.getPublisher(),
-                saved.getPublishedDate(),
-                saved.getIsbn(),
-                saved.getThumbnailUrl(),   // ✅ 엔티티의 ‘정상’ 값 그대로
-                saved.getReviewCount(),
-                saved.getRating(),
-                saved.getCreatedAt(),
-                saved.getUpdatedAt()
-        );
-        System.out.println("[CREATE] dto.thumbnailUrl=" + dto.thumbnailUrl());
-        return dto;
-
+        Book saved = bookRepository.save(entity); // 엔티티 저장
+        return bookMapper.toDto(saved); // 저장된 엔티티를 DTO로 변환해 반환
     }
 
     // 도서 상세 정보 조회
@@ -130,23 +103,7 @@ public class BookService {
 
             String savedName = fileStorage.saveAttachFile(thumbnailImage);
             String newUrl = fileStorage.getAttachFileUrl(savedName);
-
-            // 가드
-            book.updateThumbnailUrl(newUrl); // 먼저 세팅
-
-            // 혹시 세팅 과정에서 변조됐는지 방어 (가드)
-            if (newUrl != null && !newUrl.equals(book.getThumbnailUrl())) {
-                book.updateThumbnailUrl(newUrl);
-            }
-
-            // 엔티티에 최종 URL 반영 (세터나 도메인 메서드가 있으면 그걸 사용)
-            try {
-                var f = Book.class.getDeclaredField("thumbnailUrl");
-                f.setAccessible(true);
-                f.set(book, newUrl);
-            } catch (Exception e) {
-                throw new IllegalStateException("썸네일 URL 갱신 실패", e);
-            }
+            book.updateThumbnailUrl(newUrl); // 새 썸네일 URL 반영
         }
 
         // JPA 더티체킹으로 변경사항 자동 플러시 → 별도 save 호출 불필요
